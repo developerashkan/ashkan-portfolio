@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Ashkan Bahmani — Senior Mobile Engineer</title>
+  <meta name="description" content="Senior Mobile Engineer — Flutter · Android (Kotlin / Jetpack Compose) · iOS (Swift / SwiftUI) · Mobile Team Lead. 8+ years building production apps, on-device AI, and robotics systems." />
+  <meta name="theme-color" content="#05070a" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Fixed WebGL canvas -->
+  <canvas id="webgl"></canvas>
+
+  <!-- Grain + vignette overlays -->
+  <div id="grain" aria-hidden="true"></div>
+  <div id="vignette" aria-hidden="true"></div>
+
+  <!-- Progress bar -->
+  <div class="scroll-progress" id="scroll-progress"></div>
+
+  <!-- Navigation -->
+  <nav class="nav" id="nav">
+    <a href="#hero" class="brand">
+      <span class="brand-mark">AB</span>
+      <span class="brand-text">Ashkan Bahmani</span>
+    </a>
+    <div class="nav-links">
+      <a href="#experience" class="nav-link" data-section="experience">Experience</a>
+      <a href="#projects" class="nav-link" data-section="projects">Projects</a>
+      <a href="#skills" class="nav-link" data-section="skills">Skills</a>
+      <a href="#contact" class="nav-link" data-section="contact">Contact</a>
+    </div>
+    <button class="nav-burger" id="nav-burger" aria-label="Menu">
+      <i></i><i></i>
+    </button>
+  </nav>
+
+  <!-- Mobile menu -->
+  <div class="mobile-menu" id="mobile-menu">
+    <a href="#experience" class="mobile-link">Experience</a>
+    <a href="#projects" class="mobile-link">Projects</a>
+    <a href="#skills" class="mobile-link">Skills</a>
+    <a href="#contact" class="mobile-link">Contact</a>
+  </div>
+
+  <!-- Main content (editorial overlay) -->
+  <main class="page" id="page">
+    <!-- HERO -->
+    <section class="section hero" id="hero" data-section="hero">
+      <div class="hero-content">
+        <div class="hero-eyebrow" data-reveal>
+          <span class="dot"></span>
+          Senior Mobile Engineer · Yerevan, Armenia
+        </div>
+        <h1 class="hero-title" data-reveal>
+          <span class="line">Ashkan</span>
+          <span class="line">Bahmani</span>
+        </h1>
+        <p class="hero-sub" data-reveal>
+          Flutter · Android (Kotlin / Jetpack Compose) · iOS (Swift / SwiftUI)<br />
+          Mobile Team Lead · On-device AI · Robotics
+        </p>
+        <div class="hero-meta" data-reveal>
+          <span>8+ years</span>
+          <span class="sep">·</span>
+          <span>100K+ downloads</span>
+          <span class="sep">·</span>
+          <span>1st Place Asia-Pacific RoboCup</span>
+        </div>
+        <div class="hero-cta" data-reveal>
+          <a href="#contact" class="btn btn-primary">Get in touch</a>
+          <a href="https://github.com/developerashkan" target="_blank" rel="noopener" class="btn btn-ghost">GitHub</a>
+        </div>
+      </div>
+      <div class="hero-portrait" data-reveal>
+        <img src="assets/ashkan.png" alt="Ashkan Bahmani" />
+        <div class="portrait-ring"></div>
+      </div>
+      <div class="scroll-cue" data-reveal>
+        <span>Scroll to explore</span>
+        <div class="cue-track"><i></i></div>
+      </div>
+    </section>
+
+    <!-- EXPERIENCE / ROBOTICS -->
+    <section class="section experience" id="experience" data-section="experience">
+      <div class="section-header">
+        <span class="section-num" data-reveal>01</span>
+        <h2 class="section-title" data-reveal>Experience &amp; Robotics</h2>
+        <p class="section-lead" data-reveal>
+          From BLE wearables trusted by thousands of daily users to a computer-vision robotics system that won 1st place internationally.
+        </p>
+      </div>
+
+      <div class="exp-grid">
+        <article class="exp-card" data-reveal>
+          <div class="exp-period">Feb 2024 – Jun 2026</div>
+          <h3>Mobile Team Lead — Vitruvian Shield</h3>
+          <p class="exp-meta">Remote &amp; Onsite · Switzerland HQ + UAE · Digital health / medtech</p>
+          <ul>
+            <li>Led architecture &amp; full lifecycle for Flutter + native Android (Kotlin, Jetpack Compose); mentored 4–5 engineers; cut production bugs ~40%.</li>
+            <li>Architected production BLE wearable integrations with WorkManager, offline-first storage — real-time health metrics to thousands of DAU with &lt;1% data loss.</li>
+            <li>Integrated Azure + on-device AI/NLP (offline LLMs, MCP) automating 15+ workflows, cutting task time ~35%.</li>
+            <li>Owned CI/CD (GitHub Actions, Codemagic, Fastlane, Crashlytics) and high-fidelity Compose/Flutter UI.</li>
+          </ul>
+        </article>
+
+        <article class="exp-card" data-reveal>
+          <div class="exp-period">Feb 2021 – Dec 2023</div>
+          <h3>Flutter &amp; Native Mobile Developer — Orang Pajohan Parseh</h3>
+          <p class="exp-meta">Hybrid · Vehicle monitoring &amp; logistics</p>
+          <ul>
+            <li>Led 4 production apps across 6 codebases: migrated 2 native apps (Swift + Java) to Flutter, maintained Xamarin.Forms, built 1 new Flutter app.</li>
+            <li>Built Orang Tracker with SignalR/WebSocket for real-time monitoring &amp; remote control — 100K+ Google Play downloads.</li>
+            <li>Optimized native Android performance, REST + real-time sync; reduced jank and improved startup time.</li>
+          </ul>
+        </article>
+
+        <article class="exp-card" data-reveal>
+          <div class="exp-period">Jan 2020 – Jan 2021</div>
+          <h3>Flutter Developer — Lutus</h3>
+          <p class="exp-meta">On-site · Job platform</p>
+          <ul>
+            <li>Multi-platform Flutter apps with reusable UI library &amp; design system — reduced new screen time ~40%.</li>
+            <li>Refactored legacy state management into modular BLoC/Provider — cut structural debt 35%.</li>
+          </ul>
+        </article>
+
+        <article class="exp-card" data-reveal>
+          <div class="exp-period">Sep 2017 – Jan 2020</div>
+          <h3>Android &amp; iOS Developer — Ariana Artificial Intelligence</h3>
+          <p class="exp-meta">On-site · AI products</p>
+          <ul>
+            <li>Native Android (Kotlin, MVVM, Room, Coroutines) and iOS (Swift, UIKit, MVVM) with offline-first architecture.</li>
+            <li>Real-time local-network sync with high data consistency under intermittent connectivity.</li>
+          </ul>
+        </article>
+      </div>
+
+      <!-- Robotics highlight -->
+      <div class="robotics-highlight" data-reveal>
+        <div class="robotics-badge">1st Place · Asia-Pacific RoboCup 2018</div>
+        <h3>Senior Demo League — Computer Vision Robotics</h3>
+        <p>Python / ESP32 computer-vision system that won 1st place internationally. MSc in Artificial Intelligence &amp; Robotics (2020) continues to inform on-device LLM and NLP features shipped into production.</p>
+      </div>
+    </section>
+
+    <!-- PROJECTS -->
+    <section class="section projects" id="projects" data-section="projects">
+      <div class="section-header">
+        <span class="section-num" data-reveal>02</span>
+        <h2 class="section-title" data-reveal>Selected Projects</h2>
+        <p class="section-lead" data-reveal>
+          Production apps, open-source packages, and on-device AI systems.
+        </p>
+      </div>
+
+      <div class="project-list">
+        <article class="project-card project-card--vertical" data-reveal>
+          <div class="project-media">
+            <img src="assets/projects/vitruvian shield.png" alt="Vitruvian Shield health dashboard" loading="lazy" />
+          </div>
+          <div class="project-body">
+            <h3>Vitruvian Shield</h3>
+            <p class="project-tags">Flutter · Kotlin · BLE · On-device AI · Azure</p>
+            <p>Clinical-grade wearable health platform. Real-time metrics, offline LLMs, hands-free control for thousands of daily users.</p>
+          </div>
+        </article>
+
+        <article class="project-card project-card--vertical" data-reveal>
+          <div class="project-media">
+            <img src="assets/projects/orang tracker.png" alt="Orang Tracker vehicle app" loading="lazy" />
+          </div>
+          <div class="project-body">
+            <h3>Orang Tracker</h3>
+            <p class="project-tags">Flutter · SignalR · WebSocket · Native Android/iOS</p>
+            <p>Vehicle monitoring &amp; remote control. 100K+ Google Play downloads with end-to-end release ownership.</p>
+          </div>
+        </article>
+
+        <article class="project-card project-card--vertical" data-reveal>
+          <div class="project-media">
+            <img src="assets/projects/world lens.png" alt="World Lens global intelligence" loading="lazy" />
+          </div>
+          <div class="project-body">
+            <h3>World Lens</h3>
+            <p class="project-tags">Flutter · Spatial UI · Real-time data</p>
+            <p>Global intelligence dashboard with spatial views of world events, country risk, and financial markets.</p>
+          </div>
+        </article>
+
+        <article class="project-card project-card--vertical" data-reveal>
+          <div class="project-media">
+            <img src="assets/projects/lutus.png" alt="Lutus job platform" loading="lazy" />
+          </div>
+          <div class="project-body">
+            <h3>Lutus</h3>
+            <p class="project-tags">Flutter · BLoC · Design System</p>
+            <p>Multi-platform job platform with reusable component library. Reduced screen development time ~40%.</p>
+          </div>
+        </article>
+
+        <article class="project-card project-card--vertical" data-reveal>
+          <div class="project-media">
+            <img src="assets/projects/esp32 weather situation.png" alt="ESP32 Weather Station" loading="lazy" />
+          </div>
+          <div class="project-body">
+            <h3>ESP32 Weather Station</h3>
+            <p class="project-tags">MicroPython · DHT11 · Open Source</p>
+            <p>From-scratch HD44780 driver, built-in web server, CSV/JSON API. Clean structure, secrets out of code.</p>
+          </div>
+        </article>
+
+        <article class="project-card project-card--vertical" data-reveal>
+          <div class="project-media">
+            <img src="assets/projects/ollama.png" alt="Ollama Chat" loading="lazy" />
+          </div>
+          <div class="project-body">
+            <h3>Ollama Chat</h3>
+            <p class="project-tags">Flutter · On-device LLM · Open Source</p>
+            <p>Local LLM chat client powered by Ollama. Fully offline inference with streaming responses.</p>
+          </div>
+        </article>
+
+        <article class="project-card project-card--vertical" data-reveal>
+          <div class="project-media">
+            <img src="assets/projects/rehoboam_neural_ui.png" alt="rehoboam_neural_ui package" loading="lazy" />
+          </div>
+          <div class="project-body">
+            <h3>rehoboam_neural_ui</h3>
+            <p class="project-tags">Flutter · pub.dev · Neural UI</p>
+            <p>Open-source Flutter package for neural / particle globe visualizations and seismic-style activity overlays.</p>
+            <a href="https://pub.dev/packages/rehoboam_neural_ui" target="_blank" rel="noopener" class="project-link">pub.dev/packages/rehoboam_neural_ui →</a>
+          </div>
+        </article>
+
+        <article class="project-card project-card--vertical" data-reveal>
+          <div class="project-media">
+            <img src="assets/projects/device_finder.jpg" alt="device_finder package" loading="lazy" />
+          </div>
+          <div class="project-body">
+            <h3>device_finder</h3>
+            <p class="project-tags">Flutter · pub.dev · BLE · Radar UI</p>
+            <p>Open-source Flutter package for discovering nearby Bluetooth devices with a live radar-style proximity UI.</p>
+            <a href="https://pub.dev/packages/device_finder" target="_blank" rel="noopener" class="project-link">pub.dev/packages/device_finder →</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- SKILLS -->
+    <section class="section skills" id="skills" data-section="skills">
+      <div class="section-header">
+        <span class="section-num" data-reveal>03</span>
+        <h2 class="section-title" data-reveal>Core Skills</h2>
+      </div>
+      <div class="skills-grid">
+        <div class="skill-group" data-reveal>
+          <h4>Native Android</h4>
+          <p>Kotlin · Java · Jetpack Compose · MVVM · Clean Architecture · Room · WorkManager · Coroutines · Multi-module · BLE · NFC · Accessibility</p>
+        </div>
+        <div class="skill-group" data-reveal>
+          <h4>Native iOS</h4>
+          <p>Swift · SwiftUI · UIKit · MVVM · Clean Architecture · Accessibility · App Store Release Management</p>
+        </div>
+        <div class="skill-group" data-reveal>
+          <h4>Flutter &amp; Cross-Platform</h4>
+          <p>Flutter · Dart · BLoC · Riverpod · Provider · Platform Channels · FFI · Flutter Web/Desktop · Xamarin.Forms</p>
+        </div>
+        <div class="skill-group" data-reveal>
+          <h4>AI &amp; On-Device ML</h4>
+          <p>TensorFlow Lite · On-device LLMs (Ollama) · Model Context Protocol · NLP · EfficientNet</p>
+        </div>
+        <div class="skill-group" data-reveal>
+          <h4>Architecture &amp; Quality</h4>
+          <p>SOLID · DI · TDD · Rust · C/C++ (FFI) · GraphQL · REST · Unit / Widget / E2E Testing</p>
+        </div>
+        <div class="skill-group" data-reveal>
+          <h4>Backend, DevOps &amp; Connectivity</h4>
+          <p>FastAPI · Django · Flask · PostgreSQL · GitHub Actions · Codemagic · Fastlane · Firebase · Azure · MQTT · WebSocket · Hive · Isar</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTACT -->
+    <section class="section contact" id="contact" data-section="contact">
+      <div class="section-header">
+        <span class="section-num" data-reveal>04</span>
+        <h2 class="section-title" data-reveal>Let’s build something</h2>
+        <p class="section-lead" data-reveal>
+          Open to Remote, Onsite &amp; Relocation. English C1. Cross-team experience with European HQ (Switzerland) + UAE onsite.
+        </p>
+      </div>
+      <div class="contact-grid" data-reveal>
+        <a href="mailto:ashkanbhmn@gmail.com" class="contact-item">
+          <span class="contact-label">Email</span>
+          <span class="contact-value">ashkanbhmn@gmail.com</span>
+        </a>
+        <a href="https://linkedin.com/in/ashkan-bahmani-1ab5b1205" target="_blank" rel="noopener" class="contact-item">
+          <span class="contact-label">LinkedIn</span>
+          <span class="contact-value">ashkan-bahmani</span>
+        </a>
+        <a href="https://github.com/developerashkan" target="_blank" rel="noopener" class="contact-item">
+          <span class="contact-label">GitHub</span>
+          <span class="contact-value">developerashkan</span>
+        </a>
+      </div>
+      <p class="contact-location" data-reveal>Based in Yerevan, Armenia · Available worldwide</p>
+    </section>
+
+    <footer class="footer">
+      <p>© 2026 Ashkan Bahmani · Built with Three.js, GSAP &amp; Lenis</p>
+    </footer>
+  </main>
+
+  <!-- Scripts -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@studio-freight/lenis@1.0.42/dist/lenis.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
