@@ -13,7 +13,7 @@ Interactive, scroll-driven Software Engineer portfolio built with **pure JavaScr
 
 ## Project structure
 
-```
+``
 ashkan-portfolio/
 ├── index.html
 ├── style.css
