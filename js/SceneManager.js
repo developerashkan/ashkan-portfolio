@@ -1,11 +1,171 @@
 /**
  * SceneManager.js
- * Fixed full-screen WebGL canvas + cinematic camera path
- * driven by normalized scroll progress (0 → 1).
- * Features: robotics assembly (explode), floating phones, code panels.
+ * Continuous cinematic journey along a -Z corridor, driven by
+ * normalized scroll progress (0 → 1):
+ *
+ *   Galaxy (hero) → Code-rain tunnel → Solar system → Earth → Yerevan beacon
+ *
+ * Real NASA-derived Earth textures (day / normal / specular / clouds /
+ * night lights), UnrealBloom postprocessing, fresnel atmosphere shader,
+ * GPU-animated Matrix code rain, mouse parallax.
  */
 
 import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const TAU = Math.PI * 2;
+const DEG = Math.PI / 180;
+
+const GALAXY_Z = -60;
+const RAIN_Z = -155;
+const SOLAR_Z = -280;
+const EARTH_Z = -430;
+
+/* ------------------------------------------------------------------ */
+/* Canvas texture helpers                                              */
+/* ------------------------------------------------------------------ */
+
+function makeRadialTexture(size, stops) {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(
+    size / 2, size / 2, 0,
+    size / 2, size / 2, size / 2
+  );
+  for (const [t, color] of stops) g.addColorStop(t, color);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  return new THREE.CanvasTexture(c);
+}
+
+function makeGlyphAtlas() {
+  const cells = 8;
+  const px = 64;
+  const c = document.createElement("canvas");
+  c.width = c.height = cells * px;
+  const ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.font = `bold ${px * 0.72}px "Courier New", monospace`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  const chars =
+    "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉ0123456789<>{}[]()#$%&*+=/\\|;:~ABCDEFZKX";
+  let seed = 1234;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+
+  for (let gy = 0; gy < cells; gy++) {
+    for (let gx = 0; gx < cells; gx++) {
+      const ch = chars[Math.floor(rand() * chars.length)];
+      ctx.globalAlpha = 0.55 + rand() * 0.45;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(ch, gx * px + px / 2, gy * px + px / 2 + 2);
+    }
+  }
+  ctx.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(c);
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
+function makeBandTexture(bands, w = 256, h = 256) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d");
+  let y = 0;
+  while (y < h) {
+    const bh = 6 + Math.random() * 22;
+    ctx.fillStyle = bands[Math.floor(Math.random() * bands.length)];
+    ctx.globalAlpha = 0.75 + Math.random() * 0.25;
+    ctx.fillRect(0, y, w, bh);
+    y += bh;
+  }
+  ctx.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/* ------------------------------------------------------------------ */
+/* Shaders                                                             */
+/* ------------------------------------------------------------------ */
+
+const RAIN_VERT = /* glsl */ `
+attribute float aSpeed;
+attribute vec2 aGlyph;
+attribute float aBright;
+uniform float uTime;
+uniform float uSize;
+varying vec2 vGlyph;
+varying float vBright;
+void main() {
+  vGlyph = aGlyph;
+  vBright = aBright;
+  vec3 p = position;
+  p.y = mod(p.y - uTime * aSpeed, 46.0) - 23.0;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_PointSize = clamp(uSize * aBright * (150.0 / -mv.z), 1.0, 42.0);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const RAIN_FRAG = /* glsl */ `
+uniform sampler2D uAtlas;
+varying vec2 vGlyph;
+varying float vBright;
+void main() {
+  vec2 uv = vGlyph + gl_PointCoord * 0.125;
+  vec4 s = texture2D(uAtlas, uv);
+  if (s.a < 0.08) discard;
+  vec3 col = mix(vec3(0.16, 0.95, 0.55), vec3(0.78, 1.0, 0.86), vBright);
+  gl_FragColor = vec4(col * (0.35 + vBright), s.a * vBright);
+}`;
+
+const ATMO_VERT = /* glsl */ `
+varying vec3 vNormalV;
+void main() {
+  vNormalV = normalize(normalMatrix * normal);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+
+const ATMO_FRAG = /* glsl */ `
+varying vec3 vNormalV;
+void main() {
+  float d = dot(normalize(vNormalV), vec3(0.0, 0.0, 1.0));
+  float rim = pow(clamp(-d, 0.0, 1.0), 1.8);
+  gl_FragColor = vec4(vec3(0.30, 0.62, 1.0) * rim * 1.5, rim);
+}`;
+
+const LIGHTS_VERT = /* glsl */ `
+varying vec2 vUvW;
+varying vec3 vNW;
+void main() {
+  vUvW = uv;
+  vNW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+
+const LIGHTS_FRAG = /* glsl */ `
+uniform sampler2D uLights;
+uniform vec3 uSunDir;
+varying vec2 vUvW;
+varying vec3 vNW;
+void main() {
+  float d = dot(normalize(vNW), normalize(uSunDir));
+  float night = smoothstep(0.12, -0.28, d);
+  vec3 c = texture2D(uLights, vUvW).rgb;
+  gl_FragColor = vec4(c * night * 1.45, 1.0);
+}`;
+
+/* ------------------------------------------------------------------ */
 
 export class SceneManager {
   constructor(canvas) {
@@ -13,438 +173,571 @@ export class SceneManager {
     this.width = window.innerWidth;
     this.height = window.innerHeight;
     this.progress = 0;
+    this.elapsed = 0;
+
+    const isMobile =
+      this.width < 768 ||
+      (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    this.isMobile = isMobile;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x05070a, 0.022);
+    this.scene.background = new THREE.Color(0x04060a);
+    this.scene.fog = new THREE.FogExp2(0x04060a, 0.0042);
 
-    this.camera = new THREE.PerspectiveCamera(50, this.width / this.height, 0.1, 200);
-    this.camera.position.set(0, 2.5, 12);
+    this.camera = new THREE.PerspectiveCamera(55, this.width / this.height, 0.1, 900);
+    this.camera.position.set(0, 6, 26);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
-      alpha: true,
       powerPreference: "high-performance",
     });
     this.renderer.setSize(this.width, this.height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setClearColor(0x05070a, 1);
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.75 : 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.12;
+
+    this.loader = new THREE.TextureLoader();
+    this.maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
 
     this.clock = new THREE.Clock();
-    this.group = new THREE.Group();
-    this.scene.add(this.group);
-
-    this.phones = [];
-    this.codePanels = [];
-    this.orbitRings = [];
 
     this._setupLights();
-    this._buildEnvironment();
-    this._buildRoboticsAssembly();
-    this._buildMobileDevices();
-    this._buildCodePanels();
+    this._buildStarfield();
+    this._buildGalaxy();
+    this._buildCodeRain();
+    this._buildSolarSystem();
+    this._buildEarth();
+    this._buildFinalKeyframes();
 
-    // Camera keyframes (progress → position + lookAt)
+    // Camera keyframes — continuous forward flight down the corridor
     this.cameraKeyframes = [
-      { t: 0.0,  pos: [0, 2.8, 14],   look: [0, 1.2, 0] },      // Hero
-      { t: 0.22, pos: [4.2, 2.4, 6.5], look: [0, 1.1, -1] },    // Robotics close-up
-      { t: 0.38, pos: [-3.5, 2.0, 5.5], look: [0, 1.3, -0.5] }, // Mobile devices
-      { t: 0.55, pos: [2.0, 3.8, 7],   look: [0, 0.8, -2] },    // Projects / code
-      { t: 0.75, pos: [-1.5, 2.2, 9],  look: [0, 1.5, 0] },     // Skills
-      { t: 1.0,  pos: [0, 4.5, 18],   look: [0, 1.0, 0] },      // Contact pull-back
+      { t: 0.00, pos: [0, 6, 26],        look: [0, 1, GALAXY_Z] },
+      { t: 0.10, pos: [4, 3, -18],       look: [0, 0, GALAXY_Z + 20] },
+      { t: 0.18, pos: [0, 1, -98],       look: [0, 0.5, RAIN_Z] },
+      { t: 0.28, pos: [-2.5, 0.5, -168], look: [0, 0, RAIN_Z - 70] },
+      { t: 0.38, pos: [3, 2, -232],      look: [0, 0, SOLAR_Z] },
+      { t: 0.47, pos: [17, 10, -262],    look: [0, 0, SOLAR_Z - 5] },
+      { t: 0.56, pos: [-16, 6, -318],    look: [0, 0, -350] },
+      { t: 0.66, pos: [-6, 3, -382],     look: [0, 0, EARTH_Z] },
+      { t: 0.76, pos: [10, 4, -414],     look: [0, 0, EARTH_Z] },
+      ...this.finalKeyframes,
     ];
 
     this._tempPos = new THREE.Vector3();
     this._tempLook = new THREE.Vector3();
-    this._currentLook = new THREE.Vector3(0, 1.2, 0);
+    this._currentLook = new THREE.Vector3(0, 1, GALAXY_Z);
+
+    this.pointerTarget = { x: 0, y: 0 };
+    this.pointerSmooth = { x: 0, y: 0 };
+    this.parallaxStrength = isMobile ? 0.22 : 0.5;
+
+    this._setupPostProcessing();
+    this._setupPointer();
 
     window.addEventListener("resize", () => this._onResize());
   }
 
+  /* ---------------------------------------------------------------- */
+
   _setupLights() {
-    const ambient = new THREE.AmbientLight(0x3a4a6a, 0.4);
-    this.scene.add(ambient);
+    this.scene.add(new THREE.AmbientLight(0x2a3550, 0.42));
 
-    const key = new THREE.DirectionalLight(0x8ab4ff, 1.4);
-    key.position.set(6, 12, 8);
-    key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
-    key.shadow.camera.near = 1;
-    key.shadow.camera.far = 40;
-    key.shadow.camera.left = -14;
-    key.shadow.camera.right = 14;
-    key.shadow.camera.top = 14;
-    key.shadow.camera.bottom = -14;
-    key.shadow.bias = -0.0005;
-    this.scene.add(key);
+    // Sunlight raking across the Earth's face during approach
+    this.sunLight = new THREE.DirectionalLight(0xfff3e0, 1.45);
+    this.sunLight.position.set(-48, 58, -330);
+    this.sunLight.target.position.set(0, 0, EARTH_Z);
+    this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight.target);
 
-    const rim = new THREE.DirectionalLight(0x3d8bfd, 0.6);
-    rim.position.set(-8, 4, -6);
-    this.scene.add(rim);
-
-    const fill = new THREE.PointLight(0x5a7ab0, 0.45, 45);
-    fill.position.set(0, 3, 4);
-    this.scene.add(fill);
-
-    this.accentLight = new THREE.PointLight(0x3d8bfd, 1.0, 28);
-    this.accentLight.position.set(0, 2, 0);
-    this.scene.add(this.accentLight);
-
-    // Soft robotics glow
-    this.robotGlow = new THREE.PointLight(0x40c080, 0.7, 12);
-    this.robotGlow.position.set(0, 1.5, -1.5);
-    this.scene.add(this.robotGlow);
+    // The system sun itself lights the planets
+    this.solarLight = new THREE.PointLight(0xffb066, 1100, 420, 1.6);
+    this.solarLight.position.set(0, 0, SOLAR_Z);
+    this.scene.add(this.solarLight);
   }
 
-  _buildEnvironment() {
-    const groundGeo = new THREE.PlaneGeometry(90, 90);
-    const groundMat = new THREE.MeshStandardMaterial({
-      color: 0x080c12,
-      roughness: 0.94,
-      metalness: 0.04,
-    });
-    const ground = new THREE.Mesh(groundGeo, groundMat);
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.02;
-    ground.receiveShadow = true;
-    this.group.add(ground);
-
-    const grid = new THREE.GridHelper(70, 70, 0x1a2230, 0x101820);
-    grid.position.y = 0.01;
-    grid.material.opacity = 0.3;
-    grid.material.transparent = true;
-    this.group.add(grid);
-
-    // Particles
-    const particleCount = 520;
-    const positions = new Float32Array(particleCount * 3);
-    for (let i = 0; i < particleCount; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 55;
-      positions[i * 3 + 1] = Math.random() * 22 + 0.5;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 55;
+  _buildStarfield() {
+    const count = this.isMobile ? 900 : 1600;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 300;
+      positions[i * 3 + 1] = (Math.random() - 0.5) * 190;
+      positions[i * 3 + 2] = 50 - Math.random() * 620;
     }
-    const pGeo = new THREE.BufferGeometry();
-    pGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    const pMat = new THREE.PointsMaterial({
-      color: 0x6a9ad4,
-      size: 0.055,
-      transparent: true,
-      opacity: 0.5,
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xbfd4ff,
+      size: 1.15,
       sizeAttenuation: true,
+      transparent: true,
+      opacity: 0.8,
       depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
     });
-    this.particles = new THREE.Points(pGeo, pMat);
-    this.group.add(this.particles);
-
-    // Horizon rings
-    for (let i = 0; i < 4; i++) {
-      const ringGeo = new THREE.RingGeometry(9 + i * 5.5, 9.12 + i * 5.5, 64);
-      const ringMat = new THREE.MeshBasicMaterial({
-        color: 0x1e2a3c,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.22 - i * 0.04,
-      });
-      const ring = new THREE.Mesh(ringGeo, ringMat);
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.y = 0.04 + i * 0.015;
-      this.group.add(ring);
-      this.orbitRings.push(ring);
-    }
+    this.starfield = new THREE.Points(geo, mat);
+    this.scene.add(this.starfield);
   }
 
-  /**
-   * Stylized robotics / hardware assembly (explodable)
-   */
-  _buildRoboticsAssembly() {
-    this.roboticsGroup = new THREE.Group();
-    this.roboticsGroup.position.set(0, 1.15, -1.8);
-    this.group.add(this.roboticsGroup);
-    this.parts = [];
+  /* ---------------------------------------------------------------- */
 
-    const matBoard = new THREE.MeshStandardMaterial({
-      color: 0x163528, roughness: 0.5, metalness: 0.3,
-    });
-    const matChip = new THREE.MeshStandardMaterial({
-      color: 0x222230, roughness: 0.35, metalness: 0.65,
-    });
-    const matSensor = new THREE.MeshStandardMaterial({
-      color: 0x3d8bfd, roughness: 0.3, metalness: 0.55,
-      emissive: 0x1a3a6a, emissiveIntensity: 0.45,
-    });
-    const matMetal = new THREE.MeshStandardMaterial({
-      color: 0x8a9aaa, roughness: 0.25, metalness: 0.9,
-    });
-    const matWire = new THREE.MeshStandardMaterial({
-      color: 0xc04040, roughness: 0.55, metalness: 0.25,
-    });
-    const matGold = new THREE.MeshStandardMaterial({
-      color: 0xc9a24a, roughness: 0.3, metalness: 0.8,
-    });
+  _buildGalaxy() {
+    const N = this.isMobile ? 9000 : 15000;
+    const g = new THREE.Group();
+    g.position.set(0, 0, GALAXY_Z);
+    g.rotation.set(-0.42, 0, 0.16);
+    this.galaxyGroup = g;
 
-    // Main PCB
-    const board = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.09, 1.7), matBoard);
-    board.castShadow = true;
-    board.receiveShadow = true;
-    this.roboticsGroup.add(board);
-    this.parts.push({ mesh: board, origin: board.position.clone(), explodeDir: new THREE.Vector3(0, -0.7, 0), explodeDist: 2.0 });
+    const arms = 4;
+    const pos = new Float32Array(N * 3);
+    const col = new Float32Array(N * 3);
+    const core = new THREE.Color(0xf2f6ff);
+    const inner = new THREE.Color(0xaac8ff);
+    const mid = new THREE.Color(0x3d8bfd);
+    const edge = new THREE.Color(0x7a4fd8);
+    const spark = new THREE.Color(0xe4efff);
+    const tmp = new THREE.Color();
 
-    // Secondary board layer
-    const board2 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.06, 1.1), matBoard);
-    board2.position.set(0, 0.08, 0);
-    board2.castShadow = true;
-    this.roboticsGroup.add(board2);
-    this.parts.push({ mesh: board2, origin: board2.position.clone(), explodeDir: new THREE.Vector3(0, 0.3, 0), explodeDist: 0.9 });
+    for (let i = 0; i < N; i++) {
+      const i3 = i * 3;
+      let x, y, z;
 
-    // MCU
-    const mcu = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.2, 0.75), matChip);
-    mcu.position.set(0, 0.2, 0);
-    mcu.castShadow = true;
-    this.roboticsGroup.add(mcu);
-    this.parts.push({ mesh: mcu, origin: mcu.position.clone(), explodeDir: new THREE.Vector3(0, 1, 0), explodeDist: 1.6 });
+      if (Math.random() < 0.14) {
+        const r = Math.pow(Math.random(), 2) * 3.2;
+        const th = Math.random() * TAU;
+        const ph = Math.acos(2 * Math.random() - 1);
+        x = r * Math.sin(ph) * Math.cos(th);
+        y = r * Math.cos(ph) * 0.6;
+        z = r * Math.sin(ph) * Math.sin(th);
+        tmp.copy(core);
+      } else {
+        const t = Math.random();
+        const r = 0.6 + Math.pow(t, 0.7) * 29;
+        const armA = ((i % arms) / arms) * TAU;
+        const jit = Math.max(0.06, 0.34 - r * 0.009);
+        const ang = armA + r * 0.16 + (Math.random() + Math.random() - 1) * jit;
+        x = Math.cos(ang) * r + (Math.random() - 0.5) * 0.9;
+        z = Math.sin(ang) * r + (Math.random() - 0.5) * 0.9;
+        y = (Math.random() + Math.random() - 1) * 2.4 * Math.max(0.12, 1 - r / 34);
 
-    // MCU pins
-    for (let i = 0; i < 6; i++) {
-      const pin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.12), matGold);
-      pin.position.set(-0.28 + i * 0.11, 0.12, 0.42);
-      this.roboticsGroup.add(pin);
-      this.parts.push({ mesh: pin, origin: pin.position.clone(), explodeDir: new THREE.Vector3(0, 0.3, 1).normalize(), explodeDist: 1.0 + i * 0.08 });
+        const u = THREE.MathUtils.clamp((r - 0.6) / 29, 0, 1);
+        tmp.copy(inner).lerp(mid, Math.min(1, u * 2));
+        if (u > 0.5) tmp.lerp(edge, (u - 0.5) * 2);
+        if (Math.random() < 0.03) tmp.copy(spark);
+      }
+
+      pos[i3] = x;
+      pos[i3 + 1] = y;
+      pos[i3 + 2] = z;
+      col[i3] = tmp.r;
+      col[i3 + 1] = tmp.g;
+      col[i3 + 2] = tmp.b;
     }
 
-    // Sensors
-    const sensorPositions = [
-      [0.95, 0.14, 0.5], [-0.95, 0.14, 0.5],
-      [0.95, 0.14, -0.5], [-0.95, 0.14, -0.5],
-      [0, 0.14, 0.7], [0, 0.14, -0.7],
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    const mat = new THREE.PointsMaterial({
+      size: this.isMobile ? 0.24 : 0.2,
+      map: makeRadialTexture(64, [[0, "rgba(255,255,255,1)"], [0.35, "rgba(255,255,255,0.85)"], [1, "rgba(255,255,255,0)"]]),
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      sizeAttenuation: true,
+    });
+    g.add(new THREE.Points(geo, mat));
+
+    // Luminous core + haze sprites
+    const coreSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: makeRadialTexture(256, [
+        [0, "rgba(255,255,255,1)"],
+        [0.22, "rgba(200,220,255,0.65)"],
+        [0.55, "rgba(90,130,255,0.16)"],
+        [1, "rgba(0,0,20,0)"],
+      ]),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }));
+    coreSprite.scale.setScalar(26);
+    g.add(coreSprite);
+    this.galaxyCore = coreSprite;
+
+    const hazeColors = ["rgba(61,91,255,", "rgba(138,92,255,", "rgba(31,111,143,"];
+    for (let i = 0; i < 3; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: makeRadialTexture(128, [[0, `${hazeColors[i]}0.10)`], [1, `${hazeColors[i]}0)`]]),
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }));
+      s.scale.setScalar(70 + i * 25);
+      s.position.set((i - 1) * 26, (i % 2 === 0 ? 4 : -5), -20 - i * 12);
+      g.add(s);
+    }
+
+    this.scene.add(g);
+  }
+
+  /* ---------------------------------------------------------------- */
+
+  _buildCodeRain() {
+    const COLS = this.isMobile ? 70 : 120;
+    const TRAIL = 12;
+    const count = COLS * TRAIL;
+
+    const position = new Float32Array(count * 3);
+    const speed = new Float32Array(count);
+    const glyph = new Float32Array(count * 2);
+    const bright = new Float32Array(count);
+
+    let n = 0;
+    for (let c = 0; c < COLS; c++) {
+      const ang = Math.random() * TAU;
+      const rad = 9 + Math.random() * 7.5;
+      const cx = Math.cos(ang) * rad;
+      const cz = Math.sin(ang) * rad;
+      const lz = -50 + Math.random() * 100;
+      const spd = 4.5 + Math.random() * 7;
+      const phase = Math.random() * 46;
+
+      for (let k = 0; k < TRAIL; k++) {
+        const i3 = n * 3;
+        position[i3] = cx + (Math.random() - 0.5) * 0.5;
+        position[i3 + 1] = phase + k * 0.62;
+        position[i3 + 2] = cz + lz + (Math.random() - 0.5) * 0.5;
+        speed[n] = spd;
+        const gi = Math.floor(Math.random() * 64);
+        glyph[n * 2] = (gi % 8) / 8;
+        glyph[n * 2 + 1] = Math.floor(gi / 8) / 8;
+        bright[n] = Math.pow(1 - k / TRAIL, 1.6) * (0.55 + Math.random() * 0.45);
+        n++;
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(position, 3));
+    geo.setAttribute("aSpeed", new THREE.BufferAttribute(speed, 1));
+    geo.setAttribute("aGlyph", new THREE.BufferAttribute(glyph, 2));
+    geo.setAttribute("aBright", new THREE.BufferAttribute(bright, 1));
+
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uSize: { value: this.isMobile ? 5.5 : 7 },
+        uAtlas: { value: makeGlyphAtlas() },
+      },
+      vertexShader: RAIN_VERT,
+      fragmentShader: RAIN_FRAG,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+
+    this.codeRain = new THREE.Points(geo, mat);
+    this.codeRain.position.set(0, 0, RAIN_Z);
+    this.scene.add(this.codeRain);
+  }
+
+  /* ---------------------------------------------------------------- */
+
+  _buildSolarSystem() {
+    const g = new THREE.Group();
+    g.position.set(0, 0, SOLAR_Z);
+    g.rotation.x = 0.09;
+    this.solarGroup = g;
+    this.planets = [];
+
+    // --- Sun ---
+    const sunMat = new THREE.MeshBasicMaterial({ color: 0xffc36b });
+    const sun = new THREE.Mesh(new THREE.SphereGeometry(6.5, 48, 48), sunMat);
+    g.add(sun);
+    this.sun = sun;
+
+    const corona = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: makeRadialTexture(256, [
+        [0, "rgba(255,236,190,0.95)"],
+        [0.25, "rgba(255,170,80,0.45)"],
+        [0.6, "rgba(255,110,40,0.12)"],
+        [1, "rgba(255,80,20,0)"],
+      ]),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }));
+    corona.scale.setScalar(34);
+    g.add(corona);
+    this.corona = corona;
+
+    // --- Planets ---
+    const defs = [
+      { dist: 13,   size: 0.9, color: 0x9c8f84, speed: 0.32, spin: 0.4 },
+      { dist: 17.5, size: 1.5, color: 0xd9b077, speed: 0.22, spin: 0.3 },
+      { dist: 23,   size: 1.2, color: 0xc1553b, speed: 0.17, spin: 0.45 },
+      { dist: 30,   size: 3.4, bands: ["#c8a06a", "#a97e4f", "#e3c79b", "#8f663c"], speed: 0.09, spin: 0.6 },
+      { dist: 37.5, size: 2.9, color: 0xd6c08a, speed: 0.065, spin: 0.5, ring: true },
     ];
-    sensorPositions.forEach((pos, i) => {
-      const s = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.13, 0.26), matSensor);
-      s.position.set(...pos);
-      s.castShadow = true;
-      this.roboticsGroup.add(s);
-      const dir = new THREE.Vector3(pos[0], 0.5, pos[2]).normalize();
-      this.parts.push({ mesh: s, origin: s.position.clone(), explodeDir: dir, explodeDist: 1.7 + i * 0.12 });
+
+    defs.forEach((d, idx) => {
+      const mat = d.bands
+        ? new THREE.MeshStandardMaterial({ map: makeBandTexture(d.bands), roughness: 0.85, metalness: 0.05 })
+        : new THREE.MeshStandardMaterial({ color: d.color, roughness: 0.88, metalness: 0.05 });
+
+      const pivot = new THREE.Group();
+      pivot.rotation.y = Math.random() * TAU;
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(d.size, 36, 36), mat);
+      mesh.rotation.z = (Math.random() - 0.5) * 0.3;
+      mesh.position.x = d.dist;
+      pivot.add(mesh);
+      g.add(pivot);
+
+      if (d.ring) {
+        const ringTex = makeRadialTexture(128, [
+          [0.55, "rgba(210,190,140,0)"],
+          [0.62, "rgba(210,190,140,0.55)"],
+          [0.72, "rgba(190,165,115,0.22)"],
+          [0.8, "rgba(225,205,160,0.6)"],
+          [0.92, "rgba(200,175,120,0.3)"],
+          [1, "rgba(200,175,120,0)"],
+        ]);
+        const ringGeo = new THREE.RingGeometry(d.size * 1.35, d.size * 2.1, 96);
+        const ringMat = new THREE.MeshBasicMaterial({
+          map: ringTex,
+          transparent: true,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          opacity: 0.9,
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = Math.PI / 2 - 0.3;
+        mesh.add(ring);
+      }
+
+      // Orbit line
+      const orbitGeo = new THREE.RingGeometry(d.dist - 0.04, d.dist + 0.04, 128);
+      const orbitMat = new THREE.MeshBasicMaterial({
+        color: 0x3a4a63,
+        transparent: true,
+        opacity: 0.3,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const orbit = new THREE.Mesh(orbitGeo, orbitMat);
+      orbit.rotation.x = -Math.PI / 2;
+      g.add(orbit);
+
+      this.planets.push({ pivot, mesh, speed: d.speed, spin: d.spin });
     });
 
-    // Edge connectors
-    for (let i = 0; i < 10; i++) {
-      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.38, 6), matMetal);
-      pin.position.set(-1.15 + i * 0.25, 0.24, 0.78);
-      pin.castShadow = true;
-      this.roboticsGroup.add(pin);
-      this.parts.push({ mesh: pin, origin: pin.position.clone(), explodeDir: new THREE.Vector3(0, 0.4, 1).normalize(), explodeDist: 1.2 + (i % 4) * 0.15 });
-    }
+    this.scene.add(g);
+  }
 
-    // Antenna
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 1.55, 8), matMetal);
-    mast.position.set(-1.0, 0.85, -0.55);
-    mast.castShadow = true;
-    this.roboticsGroup.add(mast);
-    this.parts.push({ mesh: mast, origin: mast.position.clone(), explodeDir: new THREE.Vector3(-0.7, 1, -0.3).normalize(), explodeDist: 2.2 });
+  /* ---------------------------------------------------------------- */
 
-    // Antenna tip glow
-    const tip = new THREE.Mesh(
-      new THREE.SphereGeometry(0.08, 12, 12),
-      new THREE.MeshStandardMaterial({ color: 0x3d8bfd, emissive: 0x3d8bfd, emissiveIntensity: 1.2, roughness: 0.2 })
-    );
-    tip.position.set(-1.0, 1.65, -0.55);
-    this.roboticsGroup.add(tip);
-    this.parts.push({ mesh: tip, origin: tip.position.clone(), explodeDir: new THREE.Vector3(-0.7, 1.2, -0.3).normalize(), explodeDist: 2.4 });
+  _buildEarth() {
+    const R = 9;
+    const g = new THREE.Group();
+    g.position.set(0, 0, EARTH_Z);
+    this.earthGroup = g;
 
-    // OLED / display
-    const display = new THREE.Mesh(
-      new THREE.BoxGeometry(1.15, 0.65, 0.07),
-      new THREE.MeshStandardMaterial({
-        color: 0x061018, roughness: 0.15, metalness: 0.5,
-        emissive: 0x0a2848, emissiveIntensity: 0.55,
+    const dayTex = this.loader.load("assets/textures/earth_atmos_2048.jpg");
+    const normalTex = this.loader.load("assets/textures/earth_normal_2048.jpg");
+    const specTex = this.loader.load("assets/textures/earth_specular_2048.jpg");
+    const cloudTex = this.loader.load("assets/textures/earth_clouds_1024.png");
+    const lightsTex = this.loader.load("assets/textures/earth_lights_2048.png");
+
+    [dayTex, cloudTex, lightsTex].forEach((t) => (t.colorSpace = THREE.SRGBColorSpace));
+    [dayTex, normalTex, specTex, cloudTex].forEach((t) => (t.anisotropy = this.maxAniso));
+
+    const earthMat = new THREE.MeshPhongMaterial({
+      map: dayTex,
+      normalMap: normalTex,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      specularMap: specTex,
+      specular: new THREE.Color(0x2a2f38),
+      shininess: 16,
+      emissiveMap: lightsTex,
+      emissive: new THREE.Color(0xffc880),
+      emissiveIntensity: 0.35,
+    });
+    this.earthMesh = new THREE.Mesh(new THREE.SphereGeometry(R, 72, 72), earthMat);
+    g.add(this.earthMesh);
+
+    // Clouds shell
+    this.cloudsMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(R * 1.012, 48, 48),
+      new THREE.MeshLambertMaterial({
+        map: cloudTex,
+        transparent: true,
+        opacity: 0.5,
+        depthWrite: false,
       })
     );
-    display.position.set(0.7, 0.95, -0.25);
-    display.rotation.y = -0.35;
-    display.castShadow = true;
-    this.roboticsGroup.add(display);
-    this.parts.push({ mesh: display, origin: display.position.clone(), explodeDir: new THREE.Vector3(0.9, 0.7, -0.4).normalize(), explodeDist: 2.0 });
+    g.add(this.cloudsMesh);
 
-    // Wires
-    const curves = [
-      new THREE.QuadraticBezierCurve3(new THREE.Vector3(-0.8, 0.15, 0.35), new THREE.Vector3(0, 0.9, 0.7), new THREE.Vector3(0.8, 0.15, 0.35)),
-      new THREE.QuadraticBezierCurve3(new THREE.Vector3(-0.6, 0.15, -0.3), new THREE.Vector3(-0.2, 0.7, -0.6), new THREE.Vector3(0.5, 0.2, -0.4)),
-    ];
-    curves.forEach((curve, i) => {
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.022, 6, false), matWire);
-      this.roboticsGroup.add(tube);
-      this.parts.push({ mesh: tube, origin: tube.position.clone(), explodeDir: new THREE.Vector3(0, 1, 0.4).normalize(), explodeDist: 1.4 + i * 0.2 });
+    // Night city lights (masked by sun direction in-shader)
+    const lightsMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uLights: { value: lightsTex },
+        uSunDir: { value: new THREE.Vector3(-48, 58, 100).normalize() },
+      },
+      vertexShader: LIGHTS_VERT,
+      fragmentShader: LIGHTS_FRAG,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      transparent: true,
     });
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.002, 64, 64), lightsMat));
 
-    // Soft floor glow under assembly
-    const glow = new THREE.Mesh(
-      new THREE.CircleGeometry(2.4, 32),
-      new THREE.MeshBasicMaterial({ color: 0x3d8bfd, transparent: true, opacity: 0.07, side: THREE.DoubleSide })
+    // Fresnel atmosphere glow
+    const atmo = new THREE.Mesh(
+      new THREE.SphereGeometry(R * 1.19, 64, 64),
+      new THREE.ShaderMaterial({
+        vertexShader: ATMO_VERT,
+        fragmentShader: ATMO_FRAG,
+        blending: THREE.AdditiveBlending,
+        side: THREE.BackSide,
+        depthWrite: false,
+        transparent: true,
+      })
     );
-    glow.rotation.x = -Math.PI / 2;
-    glow.position.y = 0.03;
-    this.roboticsGroup.add(glow);
-  }
+    g.add(atmo);
 
-  /**
-   * Single floating smartphone (left of robotics) — Mobile Engineering
-   */
-  _buildMobileDevices() {
-    this.mobileGroup = new THREE.Group();
-    this.mobileGroup.position.set(-3.8, 1.5, 0.8);
-    this.group.add(this.mobileGroup);
+    // Moon
+    const moonTex = this.loader.load("assets/textures/moon_1024.jpg");
+    moonTex.colorSpace = THREE.SRGBColorSpace;
+    this.moonPivot = new THREE.Group();
+    const moon = new THREE.Mesh(
+      new THREE.SphereGeometry(2.3, 32, 32),
+      new THREE.MeshStandardMaterial({ map: moonTex, roughness: 1, metalness: 0 })
+    );
+    moon.position.set(-21, 6, 10);
+    this.moonPivot.add(moon);
+    g.add(this.moonPivot);
 
-    const phoneMat = new THREE.MeshStandardMaterial({
-      color: 0x1a1e28, roughness: 0.25, metalness: 0.7,
+    // --- Yerevan beacon -------------------------------------------------
+    const lat = 40.1792;
+    const lon = 44.4991;
+    const phi = (90 - lat) * DEG;
+    const theta = (lon + 180) * DEG;
+    const mLocal = new THREE.Vector3(
+      -(R * Math.sin(phi) * Math.cos(theta)),
+      R * Math.cos(phi),
+      R * Math.sin(phi) * Math.sin(theta)
+    );
+    const nLocal = mLocal.clone().normalize();
+
+    // Rotate the planet so Yerevan faces the final camera approach
+    const dirToCam = new THREE.Vector3(7, 2.5, 13).normalize();
+    const desiredYaw = Math.atan2(dirToCam.x, dirToCam.z);
+    const currentYaw = Math.atan2(mLocal.x, mLocal.z);
+    g.rotation.y = desiredYaw - currentYaw;
+    this.earthMesh.rotation.y += 0.35;
+
+    this.marker = new THREE.Group();
+    this.marker.position.copy(nLocal.clone().multiplyScalar(R * 1.001));
+
+    const gold = 0xffd27d;
+
+    // --- Hairline beacon: ultra-thin pulsing "code stream" line -----------
+    const BEACON_H = 5.6;
+    this.pillarMat = new THREE.MeshBasicMaterial({
+      color: gold, transparent: true, opacity: 0.3,
+      blending: THREE.AdditiveBlending, depthWrite: false,
     });
-    const screenMat = new THREE.MeshStandardMaterial({
-      color: 0x0a1525, roughness: 0.15, metalness: 0.3,
-      emissive: 0x1a3a6a, emissiveIntensity: 0.55,
-    });
-    const bezelMat = new THREE.MeshStandardMaterial({
-      color: 0x0d1018, roughness: 0.4, metalness: 0.5,
-    });
+    const hairGeo = new THREE.CylinderGeometry(0.012, 0.012, BEACON_H, 6, 1, true);
+    hairGeo.translate(0, BEACON_H / 2, 0);
+    const hairLine = new THREE.Mesh(hairGeo, this.pillarMat);
+    hairLine.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), nLocal);
+    this.marker.add(hairLine);
 
-    const phone = new THREE.Group();
-    phone.rotation.set(0.08, 0.32, 0.04);
-    phone.scale.setScalar(1.15);
-
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.45, 0.08), phoneMat);
-    body.castShadow = true;
-    phone.add(body);
-
-    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.28, 0.02), screenMat);
-    screen.position.z = 0.05;
-    phone.add(screen);
-
-    // UI bars on screen (app chrome)
-    const uiMat = new THREE.MeshBasicMaterial({ color: 0x3d8bfd, transparent: true, opacity: 0.55 });
-    for (let i = 0; i < 5; i++) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.4 - i * 0.04, 0.04, 0.01), uiMat);
-      bar.position.set(-0.05, 0.35 - i * 0.18, 0.065);
-      phone.add(bar);
+    // Tiny glyph-like dashes streaming upward along the hairline
+    this.beaconDashes = [];
+    const DASHES = 16;
+    for (let i = 0; i < DASHES; i++) {
+      const dash = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.042, 0.013),
+        new THREE.MeshBasicMaterial({
+          color: i % 4 === 0 ? 0xffeccb : gold,
+          transparent: true, opacity: 0,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+        })
+      );
+      dash.position.copy(nLocal).multiplyScalar(((i + 0.5) / DASHES) * BEACON_H + 0.06);
+      this.marker.add(dash);
+      this.beaconDashes.push({ mesh: dash, base: 0.5 + Math.random() * 0.5 });
     }
 
-    const notch = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.025), bezelMat);
-    notch.position.set(0, 0.58, 0.055);
-    phone.add(notch);
-
-    const indicator = new THREE.Mesh(
-      new THREE.BoxGeometry(0.22, 0.025, 0.01),
-      new THREE.MeshBasicMaterial({ color: 0x4a5a70 })
+    const dot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffe6b0 })
     );
-    indicator.position.set(0, -0.62, 0.055);
-    phone.add(indicator);
+    this.marker.add(dot);
 
-    const btn = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.12, 0.04), phoneMat);
-    btn.position.set(0.37, 0.2, 0);
-    phone.add(btn);
+    this.markerRings = [];
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.46, 0.54, 48),
+        new THREE.MeshBasicMaterial({
+          color: gold, transparent: true, opacity: 0.7,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+        })
+      );
+      ring.position.copy(nLocal.clone().multiplyScalar(R * 1.004));
+      ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), nLocal);
+      this.markerRings.push({ mesh: ring, offset: i * 1.1 });
+      this.marker.add(ring);
+    }
 
-    this.mobileGroup.add(phone);
-    this.phones.push({ mesh: phone, baseY: 0, phase: 0 });
+    this.markerLight = new THREE.PointLight(gold, 8, 18, 2);
+    this.markerLight.position.copy(nLocal.clone().multiplyScalar(R * 1.02));
+    this.marker.add(this.markerLight);
+
+    this.earthMesh.add(this.marker);
+
+    // World-space marker position for the final camera keyframes
+    g.updateMatrixWorld(true);
+    const mw = new THREE.Vector3();
+    this.marker.getWorldPosition(mw);
+    this.markerWorld = mw;
+    const eq = new THREE.Quaternion();
+    this.earthMesh.getWorldQuaternion(eq);
+    this.markerNormalWorld = nLocal.clone().applyQuaternion(eq);
+
+    this.scene.add(g);
   }
 
-  /**
-   * Single realistic live code editor panel (right of robotics)
-   */
-  _buildCodePanels() {
-    this.codeGroup = new THREE.Group();
-    this.codeGroup.position.set(3.9, 1.9, 0.2);
-    this.group.add(this.codeGroup);
+  _buildFinalKeyframes() {
+    const mw = this.markerWorld;
+    const n = this.markerNormalWorld;
+    const look = [mw.x, mw.y, mw.z];
 
-    const panel = new THREE.Group();
-    panel.rotation.set(0.06, -0.38, 0.02);
-
-    const W = 2.1;
-    const H = 1.45;
-
-    // Editor chrome
-    const panelMat = new THREE.MeshStandardMaterial({
-      color: 0x0d1117,
-      roughness: 0.35,
-      metalness: 0.15,
-      transparent: true,
-      opacity: 0.88,
-      emissive: 0x0a1520,
-      emissiveIntensity: 0.2,
-    });
-    const plane = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.05), panelMat);
-    plane.castShadow = true;
-    panel.add(plane);
-
-    // Title bar
-    const titleBar = new THREE.Mesh(
-      new THREE.BoxGeometry(W, 0.14, 0.02),
-      new THREE.MeshBasicMaterial({ color: 0x161b22 })
-    );
-    titleBar.position.set(0, H / 2 - 0.07, 0.03);
-    panel.add(titleBar);
-
-    // Traffic lights
-    const colors = [0xff5f56, 0xffbd2e, 0x27c93f];
-    colors.forEach((c, i) => {
-      const dot = new THREE.Mesh(
-        new THREE.CircleGeometry(0.028, 12),
-        new THREE.MeshBasicMaterial({ color: c })
-      );
-      dot.position.set(-W / 2 + 0.12 + i * 0.09, H / 2 - 0.07, 0.04);
-      panel.add(dot);
-    });
-
-    // Realistic code lines (varied indent + syntax colors)
-    const syntax = [
-      { color: 0xc678dd, w: 0.55 }, // keyword
-      { color: 0x61afef, w: 0.9 },  // function
-      { color: 0x98c379, w: 0.7 },  // string
-      { color: 0xe5c07b, w: 0.45 }, // type
-      { color: 0xabb2bf, w: 1.1 },  // plain
-      { color: 0x56b6c2, w: 0.65 }, // number / special
-      { color: 0xc678dd, w: 0.5 },
-      { color: 0x61afef, w: 0.85 },
-      { color: 0x98c379, w: 0.6 },
-      { color: 0xabb2bf, w: 0.95 },
-      { color: 0xe5c07b, w: 0.4 },
-      { color: 0x56b6c2, w: 0.75 },
+    // Close orbit just off the surface at Yerevan (outside radius 9)
+    const closePos = [
+      mw.x + n.x * 3.4 + 1.6,
+      Math.max(-4, mw.y + n.y * 3.4 + 1.1),
+      mw.z + n.z * 3.4 + 2.0,
     ];
-
-    const indents = [0, 0.12, 0.12, 0.24, 0.12, 0, 0.12, 0.24, 0.24, 0.12, 0, 0.12];
-
-    syntax.forEach((s, i) => {
-      const mat = new THREE.MeshBasicMaterial({
-        color: s.color,
-        transparent: true,
-        opacity: 0.75,
-      });
-      const line = new THREE.Mesh(new THREE.BoxGeometry(s.w, 0.038, 0.01), mat);
-      const x = -W / 2 + 0.18 + indents[i] + s.w / 2;
-      const y = H / 2 - 0.28 - i * 0.09;
-      line.position.set(x, y, 0.035);
-      panel.add(line);
-
-      // Gutter line numbers (dim)
-      const num = new THREE.Mesh(
-        new THREE.BoxGeometry(0.06, 0.03, 0.008),
-        new THREE.MeshBasicMaterial({ color: 0x4b5263, transparent: true, opacity: 0.5 })
-      );
-      num.position.set(-W / 2 + 0.1, y, 0.035);
-      panel.add(num);
-    });
-
-    // Cursor blink block
-    this.codeCursor = new THREE.Mesh(
-      new THREE.BoxGeometry(0.02, 0.05, 0.012),
-      new THREE.MeshBasicMaterial({ color: 0x3d8bfd })
-    );
-    this.codeCursor.position.set(-W / 2 + 0.55, H / 2 - 0.28 - 4 * 0.09, 0.04);
-    panel.add(this.codeCursor);
-
-    this.codeGroup.add(panel);
-    this.codePanels.push({ mesh: panel, baseY: 0, phase: 0 });
+    const far = [7.5, 3, -436];
+    this.finalKeyframes = [
+      { t: 0.86, pos: far, look },
+      {
+        t: 0.94,
+        pos: [
+          far[0] + (closePos[0] - far[0]) * 0.55,
+          far[1] + (closePos[1] - far[1]) * 0.55,
+          far[2] + (closePos[2] - far[2]) * 0.55,
+        ],
+        look,
+      },
+      { t: 1.0, pos: closePos, look },
+    ];
   }
+
+  /* ---------------------------------------------------------------- */
 
   setProgress(t) {
     this.progress = THREE.MathUtils.clamp(t, 0, 1);
@@ -469,74 +762,90 @@ export class SceneManager {
       a.look[2] + (b.look[2] - a.look[2]) * s
     );
 
-    this.camera.position.lerp(this._tempPos, 0.1);
-    this._currentLook.lerp(this._tempLook, 0.1);
-    this.camera.lookAt(this._currentLook);
+    this.camera.position.lerp(this._tempPos, 0.09);
+    this._currentLook.lerp(this._tempLook, 0.09);
   }
 
   update(dt) {
-    const t = this.clock.getElapsedTime();
+    this.elapsed += dt;
+    const t = this.elapsed;
 
-    // Particles
-    if (this.particles) {
-      this.particles.rotation.y = t * 0.01;
-      const pos = this.particles.geometry.attributes.position.array;
-      for (let i = 0; i < pos.length; i += 3) {
-        pos[i + 1] += Math.sin(t * 0.35 + i) * 0.0007;
+    // Pointer smoothing → parallax
+    this.pointerSmooth.x += (this.pointerTarget.x - this.pointerSmooth.x) * Math.min(1, dt * 3);
+    this.pointerSmooth.y += (this.pointerTarget.y - this.pointerSmooth.y) * Math.min(1, dt * 3);
+
+    this.camera.position.x += this.pointerSmooth.x * this.parallaxStrength * 0.016;
+    this.camera.position.y += this.pointerSmooth.y * this.parallaxStrength * 0.01;
+    this.camera.lookAt(this._currentLook);
+
+    // Galaxy idle motion
+    this.galaxyGroup.rotation.y += dt * 0.012;
+    this.galaxyCore.material.opacity = 0.85 + Math.sin(t * 0.8) * 0.1;
+
+    // Code rain
+    this.codeRain.material.uniforms.uTime.value = t;
+
+    // Solar system orbits + spin
+    this.planets.forEach((p) => {
+      p.pivot.rotation.y += dt * p.speed;
+      p.mesh.rotation.y += dt * p.spin;
+    });
+    this.sun.rotation.y += dt * 0.02;
+    this.corona.scale.setScalar(34 + Math.sin(t * 0.9) * 1.6);
+
+    // Earth + clouds + moon
+    this.earthMesh.rotation.y += dt * 0.006;
+    this.cloudsMesh.rotation.y += dt * 0.0095;
+    this.moonPivot.rotation.y += dt * 0.02;
+
+    // Yerevan beacon pulses — hairline + code-stream dashes
+    this.markerRings.forEach((r, i) => {
+      const f = ((t * 0.42 + r.offset) % 1 + 1) % 1;
+      r.mesh.scale.setScalar(0.6 + f * 3.2);
+      r.mesh.material.opacity = (1 - f) * 0.65;
+    });
+    this.pillarMat.opacity = 0.18 + Math.sin(t * 2.4) * 0.12;
+    if (this.beaconDashes) {
+      for (let i = 0; i < this.beaconDashes.length; i++) {
+        const d = this.beaconDashes[i];
+        const cyc = (((t * 0.4) % 1) + i * 0.062) % 1;
+        d.mesh.material.opacity =
+          Math.pow(Math.sin(Math.PI * cyc), 2.6) * d.base;
+        d.mesh.lookAt(this.camera.position);
       }
-      this.particles.geometry.attributes.position.needsUpdate = true;
     }
+    this.markerLight.intensity = 7 + Math.sin(t * 2.2) * 2.5;
 
-    // Accent lights
-    if (this.accentLight) {
-      this.accentLight.position.x = Math.sin(t * 0.32) * 4.5;
-      this.accentLight.position.z = Math.cos(t * 0.32) * 3.5 - 1;
-      this.accentLight.position.y = 2.2 + Math.sin(t * 0.45) * 0.7;
-    }
-    if (this.robotGlow) {
-      this.robotGlow.intensity = 0.55 + Math.sin(t * 1.8) * 0.25;
-    }
-
-    // Robotics idle rotation + subtle float
-    if (this.roboticsGroup) {
-      this.roboticsGroup.rotation.y = Math.sin(t * 0.12) * 0.12 + t * 0.03;
-      this.roboticsGroup.position.y = 1.15 + Math.sin(t * 0.4) * 0.06;
-    }
-
-    // Phones float & gentle tilt
-    this.phones.forEach((p) => {
-      p.mesh.position.y = p.baseY + Math.sin(t * 0.55 + p.phase) * 0.12;
-      p.mesh.rotation.y += Math.sin(t * 0.2 + p.phase) * 0.0015;
-      p.mesh.rotation.x = Math.sin(t * 0.35 + p.phase) * 0.04;
-    });
-
-    // Code panels float
-    this.codePanels.forEach((p) => {
-      p.mesh.position.y = p.baseY + Math.sin(t * 0.45 + p.phase) * 0.1;
-      p.mesh.rotation.y += 0.0006;
-    });
-
-    // Live cursor blink in code editor
-    if (this.codeCursor) {
-      this.codeCursor.visible = Math.floor(t * 2) % 2 === 0;
-    }
-
-    // Mobile group slow presence
-    if (this.mobileGroup) {
-      this.mobileGroup.rotation.y = Math.sin(t * 0.08) * 0.12;
-    }
-    if (this.codeGroup) {
-      this.codeGroup.rotation.y = Math.sin(t * 0.07 + 1) * 0.1;
-    }
-
-    // Horizon rings slow spin
-    this.orbitRings.forEach((r, i) => {
-      r.rotation.z = t * 0.02 * (i % 2 === 0 ? 1 : -1);
-    });
+    // Starfield drift
+    this.starfield.rotation.y += dt * 0.002;
   }
 
   render() {
-    this.renderer.render(this.scene, this.camera);
+    this.composer.render();
+  }
+
+  _setupPostProcessing() {
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.setSize(this.width, this.height);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(this.width, this.height),
+      0.8, 0.85, 0.3
+    );
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(new OutputPass());
+  }
+
+  _setupPointer() {
+    window.addEventListener(
+      "pointermove",
+      (e) => {
+        this.pointerTarget.x = (e.clientX / window.innerWidth) * 2 - 1;
+        this.pointerTarget.y = -((e.clientY / window.innerHeight) * 2 - 1);
+      },
+      { passive: true }
+    );
   }
 
   _onResize() {
@@ -546,9 +855,19 @@ export class SceneManager {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(this.width, this.height);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.composer.setSize(this.width, this.height);
   }
 
   dispose() {
+    this.scene.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        Array.isArray(obj.material)
+          ? obj.material.forEach((m) => m.dispose())
+          : obj.material.dispose();
+      }
+    });
+    this.composer.dispose?.();
     this.renderer.dispose();
   }
 }

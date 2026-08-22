@@ -4,11 +4,15 @@ Interactive, scroll-driven Software Engineer portfolio built with **pure JavaScr
 
 ## Features
 
-- Fixed full-screen WebGL canvas (`#webgl`) with cinematic camera path mapped to scroll progress (0 → 1)
-- Exploded 3D robotics / hardware assembly that separates and reassembles as you scroll through the Experience section
-- Editorial dark-mode UI overlay with staggered reveals
+- Continuous cinematic camera flight mapped to scroll progress (0 → 1): **galaxy → code-rain tunnel → solar system → Earth → Yerevan beacon**
+- Spiral galaxy with luminous core and nebula haze; Matrix-style GPU code rain (custom shader + glyph atlas)
+- Solar system flyby: sun with corona, orbiting planets (procedural banded Jupiter, ringed Saturn)
+- Photoreal Earth: NASA-derived day/normal/specular/clouds/night-lights textures, fresnel atmosphere shader, orbiting moon
+- Pulsing gold beacon pinned to **Yerevan, Armenia** (40.1792° N · 44.4991° E); camera descends to it at the end
+- UnrealBloom postprocessing, ACES tone mapping, starfield depth, mouse parallax
+- Editorial dark-mode UI overlay with staggered reveals + journey stage HUD chip
 - Smooth scrolling via Lenis + GSAP ticker sync
-- Responsive layout, reduced-motion support, grain + vignette overlays
+- Responsive layout (reduced particle counts on mobile), reduced-motion static render, grain + vignette overlays
 - No build step — ES modules + CDN imports
 
 ## Project structure
@@ -20,11 +24,11 @@ ashkan-portfolio/
 ├── README.md
 ├── js/
 │   ├── main.js
-│   ├── SceneManager.js
-│   └── ExplodeAnimationController.js
-└── assets/
-    ├── ashkan.png
-    └── projects/          (app screenshots)
+│   └── SceneManager.js
+├── assets/
+│   ├── ashkan.png
+│   ├── textures/          (NASA-derived Earth & Moon maps)
+│   └── projects/          (app screenshots)
 ```
 
 ## Run locally
@@ -48,7 +52,7 @@ No build command required.
 
 ## Tech
 
-- Three.js r170
+- Three.js r170 (+ EffectComposer / UnrealBloomPass postprocessing, RoomEnvironment PMREM)
 - GSAP 3.12 + ScrollTrigger
 - Lenis 1.0
 - Inter + Space Grotesk (Google Fonts)

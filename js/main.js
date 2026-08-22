@@ -1,11 +1,11 @@
 /**
  * main.js
  * Bootstraps Lenis smooth scroll, GSAP ScrollTrigger,
- * SceneManager camera path, explode controller, and UI reveals.
+ * the cosmic journey SceneManager, and UI reveals.
  */
 
 import { SceneManager } from "./SceneManager.js";
-import { ExplodeAnimationController } from "./ExplodeAnimationController.js";
+import { initCardBlaze } from "./blaze.js";
 
 // --------------------------------------------------------------------------
 // DOM
@@ -40,10 +40,35 @@ gsap.ticker.add((time) => {
 gsap.ticker.lagSmoothing(0);
 
 // --------------------------------------------------------------------------
-// Three.js scene
+// Three.js scene — cosmic journey
 // --------------------------------------------------------------------------
 const sceneManager = new SceneManager(canvas);
-const explodeCtrl = new ExplodeAnimationController(sceneManager);
+
+// --------------------------------------------------------------------------
+// Card Blaze — ember effect rising from card bottoms
+// --------------------------------------------------------------------------
+initCardBlaze();
+
+// --------------------------------------------------------------------------
+// Journey stage HUD
+// --------------------------------------------------------------------------
+const stageText = document.getElementById("stage-text");
+const STAGES = [
+  { max: 0.18, label: "DEEP SPACE · ORION ARM" },
+  { max: 0.38, label: "THE GRID · CODE STREAM" },
+  { max: 0.56, label: "SOL SYSTEM · PLANETARY FLYBY" },
+  { max: 0.78, label: "APPROACH VECTOR · EARTH" },
+  { max: 1.01, label: "DESCENT · YEREVAN 40.18°N 44.49°E" },
+];
+let stageIdx = -1;
+
+function updateStage(progress) {
+  const idx = STAGES.findIndex((s) => progress <= s.max);
+  if (idx !== -1 && idx !== stageIdx && stageText) {
+    stageIdx = idx;
+    stageText.textContent = STAGES[idx].label;
+  }
+}
 
 // --------------------------------------------------------------------------
 // Scroll → normalized progress 0..1
@@ -141,12 +166,9 @@ function tick(now) {
     progressBar.style.width = `${progress * 100}%`;
   }
 
-  // Camera path
+  // Camera path — cosmic journey
   sceneManager.setProgress(progress);
-
-  // Explode / reassemble robotics
-  explodeCtrl.setProgress(progress);
-  explodeCtrl.update(dt);
+  updateStage(progress);
 
   // Scene animation
   sceneManager.update(dt);
@@ -157,15 +179,18 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 
-requestAnimationFrame(tick);
-
 // --------------------------------------------------------------------------
-// Reduced motion: disable heavy 3D motion
+// Reduced motion: render one static frame, no RAF loop
 // --------------------------------------------------------------------------
 if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  // Still render a static view
   sceneManager.setProgress(0);
+  sceneManager.update(0.016);
   sceneManager.render();
+  window.addEventListener("resize", () => {
+    sceneManager.render();
+  });
+} else {
+  requestAnimationFrame(tick);
 }
 
 // --------------------------------------------------------------------------
