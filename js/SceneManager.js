@@ -147,40 +147,113 @@ void main() {
   gl_FragColor = vec4(col * (0.35 + vBright), s.a * vBright);
 }`;
 
+// Physically-motivated Earth: lit day side, city lights only at night,
+// ocean sun-glint from the specular map, cloud shadows, twilight band and
+// an inner Rayleigh-style rim. Outputs linear colour; OutputPass tone-maps.
+const EARTH_VERT = /* glsl */ `
+varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vPosW;
+varying vec3 vTangentW;
+void main() {
+  vUv = uv;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  // sphere tangent along increasing longitude
+  vTangentW = normalize(mat3(modelMatrix) * vec3(-position.z, 0.0, position.x));
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vPosW = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+
+const EARTH_FRAG = /* glsl */ `
+uniform sampler2D uDay;
+uniform sampler2D uNight;
+uniform sampler2D uSpec;
+uniform sampler2D uNormal;
+uniform sampler2D uClouds;
+uniform vec3 uSunDir;
+uniform float uCloudShift;
+varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vPosW;
+varying vec3 vTangentW;
+void main() {
+  vec3 Ng = normalize(vNormalW);
+  vec3 T = normalize(vTangentW - Ng * dot(Ng, vTangentW));
+  vec3 B = cross(Ng, T);
+  vec3 nm = texture2D(uNormal, vUv).xyz * 2.0 - 1.0;
+  vec3 N = normalize(T * nm.x * 0.6 + B * nm.y * 0.6 + Ng * nm.z);
+  vec3 L = normalize(uSunDir);
+  vec3 V = normalize(cameraPosition - vPosW);
+
+  float ndlG = dot(Ng, L);
+  float ndl = max(dot(N, L), 0.0);
+  float dayMask = smoothstep(-0.12, 0.25, ndlG);
+
+  vec3 day = texture2D(uDay, vUv).rgb;
+  // soft shadow from the cloud layer, offset toward the sun
+  float cloud = texture2D(uClouds, vUv + vec2(uCloudShift - 0.0025, 0.0015)).r;
+  vec3 col = day * (ndl * 1.05 + 0.012) * (1.0 - cloud * 0.35 * dayMask);
+
+  // ocean glint
+  float water = texture2D(uSpec, vUv).r;
+  vec3 H = normalize(L + V);
+  float glint = pow(max(dot(N, H), 0.0), 90.0) * water * dayMask;
+  col += vec3(1.0, 0.93, 0.82) * glint * 0.9;
+  col += vec3(0.04, 0.09, 0.16) * water * ndl * 0.6;
+
+  // warm twilight band along the terminator
+  float tw = exp(-pow(ndlG * 7.0, 2.0));
+  col = mix(col, col * vec3(1.25, 0.72, 0.5) + vec3(0.03, 0.012, 0.0), tw * 0.55);
+
+  // city lights on the night side only
+  vec3 night = texture2D(uNight, vUv).rgb;
+  float nightMask = 1.0 - smoothstep(-0.18, 0.06, ndlG);
+  col += night * vec3(1.0, 0.78, 0.48) * nightMask * 1.6;
+
+  // inner atmospheric rim, brighter toward the sun
+  float fres = pow(1.0 - max(dot(Ng, V), 0.0), 2.6);
+  vec3 sky = vec3(0.32, 0.58, 1.0);
+  col += sky * fres * (0.08 + 0.9 * smoothstep(-0.3, 0.6, ndlG));
+
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+const CLOUD_FRAG = /* glsl */ `
+uniform sampler2D uClouds;
+uniform vec3 uSunDir;
+varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vPosW;
+void main() {
+  vec3 N = normalize(vNormalW);
+  float ndl = dot(N, normalize(uSunDir));
+  float a = texture2D(uClouds, vUv).r; // grayscale coverage map
+  float lit = smoothstep(-0.15, 0.45, ndl);
+  vec3 c = vec3(1.0) * (0.03 + lit * 0.95);
+  gl_FragColor = vec4(c, a * (0.2 + 0.7 * lit));
+}`;
+
 const ATMO_VERT = /* glsl */ `
+varying vec3 vNormalW;
 varying vec3 vNormalV;
 void main() {
+  vNormalW = normalize(mat3(modelMatrix) * normal);
   vNormalV = normalize(normalMatrix * normal);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
+// Outer glow shell (back faces): thin limb glow, strongest on the lit side
 const ATMO_FRAG = /* glsl */ `
+uniform vec3 uSunDir;
+varying vec3 vNormalW;
 varying vec3 vNormalV;
 void main() {
-  float d = dot(normalize(vNormalV), vec3(0.0, 0.0, 1.0));
-  float rim = pow(clamp(-d, 0.0, 1.0), 1.8);
-  gl_FragColor = vec4(vec3(0.30, 0.62, 1.0) * rim * 1.5, rim);
-}`;
-
-const LIGHTS_VERT = /* glsl */ `
-varying vec2 vUvW;
-varying vec3 vNW;
-void main() {
-  vUvW = uv;
-  vNW = normalize(mat3(modelMatrix) * normal);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}`;
-
-const LIGHTS_FRAG = /* glsl */ `
-uniform sampler2D uLights;
-uniform vec3 uSunDir;
-varying vec2 vUvW;
-varying vec3 vNW;
-void main() {
-  float d = dot(normalize(vNW), normalize(uSunDir));
-  float night = smoothstep(0.12, -0.28, d);
-  vec3 c = texture2D(uLights, vUvW).rgb;
-  gl_FragColor = vec4(c * night * 1.45, 1.0);
+  // back faces: glow peaks just outside the limb and fades into space
+  float i = pow(clamp(0.72 + dot(normalize(vNormalV), vec3(0.0, 0.0, 1.0)), 0.0, 1.0), 3.2);
+  float sun = smoothstep(-0.35, 0.55, dot(normalize(vNormalW), normalize(uSunDir)));
+  vec3 c = vec3(0.32, 0.6, 1.0) * i * (0.12 + 1.0 * sun);
+  gl_FragColor = vec4(c, 1.0);
 }`;
 
 const ARC_VERT = /* glsl */ `
@@ -311,6 +384,7 @@ export class SceneManager {
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     const mat = new THREE.PointsMaterial({
       color: 0xbfd4ff,
+      map: makeRadialTexture(64, [[0, "rgba(255,255,255,1)"], [0.25, "rgba(255,255,255,0.9)"], [1, "rgba(255,255,255,0)"]]),
       size: 1.15,
       sizeAttenuation: true,
       transparent: true,
@@ -589,56 +663,50 @@ export class SceneManager {
     const dayTex = this.loader.load("assets/textures/earth_atmos_2048.jpg");
     const normalTex = this.loader.load("assets/textures/earth_normal_2048.jpg");
     const specTex = this.loader.load("assets/textures/earth_specular_2048.jpg");
-    const cloudTex = this.loader.load("assets/textures/earth_clouds_1024.png");
+    const cloudTex = this.loader.load("assets/textures/earth_clouds_2048.jpg");
     const lightsTex = this.loader.load("assets/textures/earth_lights_2048.png");
 
-    [dayTex, cloudTex, lightsTex].forEach((t) => (t.colorSpace = THREE.SRGBColorSpace));
+    [dayTex, lightsTex].forEach((t) => (t.colorSpace = THREE.SRGBColorSpace));
     [dayTex, normalTex, specTex, cloudTex].forEach((t) => (t.anisotropy = this.maxAniso));
 
-    const earthMat = new THREE.MeshPhongMaterial({
-      map: dayTex,
-      normalMap: normalTex,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      specularMap: specTex,
-      specular: new THREE.Color(0x2a2f38),
-      shininess: 16,
-      emissiveMap: lightsTex,
-      emissive: new THREE.Color(0xffc880),
-      emissiveIntensity: 0.35,
+    // Direction from the Earth toward the sun light, in world space
+    const sunDir = new THREE.Vector3(-48, 58, 100).normalize();
+    this.sunDir = sunDir;
+
+    this.earthMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uDay: { value: dayTex },
+        uNight: { value: lightsTex },
+        uSpec: { value: specTex },
+        uNormal: { value: normalTex },
+        uClouds: { value: cloudTex },
+        uSunDir: { value: sunDir },
+        uCloudShift: { value: 0 },
+      },
+      vertexShader: EARTH_VERT,
+      fragmentShader: EARTH_FRAG,
     });
-    this.earthMesh = new THREE.Mesh(new THREE.SphereGeometry(R, 72, 72), earthMat);
+    this.earthMesh = new THREE.Mesh(new THREE.SphereGeometry(R, 128, 96), this.earthMat);
     g.add(this.earthMesh);
 
-    // Clouds shell
+    // Clouds shell, lit by the same sun
     this.cloudsMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(R * 1.012, 48, 48),
-      new THREE.MeshLambertMaterial({
-        map: cloudTex,
+      new THREE.SphereGeometry(R * 1.008, 96, 72),
+      new THREE.ShaderMaterial({
+        uniforms: { uClouds: { value: cloudTex }, uSunDir: { value: sunDir } },
+        vertexShader: EARTH_VERT,
+        fragmentShader: CLOUD_FRAG,
         transparent: true,
-        opacity: 0.5,
         depthWrite: false,
       })
     );
     g.add(this.cloudsMesh);
 
-    // Night city lights (masked by sun direction in-shader)
-    const lightsMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uLights: { value: lightsTex },
-        uSunDir: { value: new THREE.Vector3(-48, 58, 100).normalize() },
-      },
-      vertexShader: LIGHTS_VERT,
-      fragmentShader: LIGHTS_FRAG,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      transparent: true,
-    });
-    g.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.002, 64, 64), lightsMat));
-
-    // Fresnel atmosphere glow
-    const atmo = new THREE.Mesh(
-      new THREE.SphereGeometry(R * 1.19, 64, 64),
+    // Thin outer atmosphere
+    g.add(new THREE.Mesh(
+      new THREE.SphereGeometry(R * 1.12, 96, 72),
       new THREE.ShaderMaterial({
+        uniforms: { uSunDir: { value: sunDir } },
         vertexShader: ATMO_VERT,
         fragmentShader: ATMO_FRAG,
         blending: THREE.AdditiveBlending,
@@ -646,8 +714,7 @@ export class SceneManager {
         depthWrite: false,
         transparent: true,
       })
-    );
-    g.add(atmo);
+    ));
 
     // Moon
     const moonTex = this.loader.load("assets/textures/moon_1024.jpg");
@@ -671,19 +738,20 @@ export class SceneManager {
     const currentYaw = Math.atan2(mLocal.x, mLocal.z);
     g.rotation.y = desiredYaw - currentYaw;
     this.earthMesh.rotation.y += 0.35;
+    this.cloudsMesh.rotation.y = this.earthMesh.rotation.y;
 
     this.marker = new THREE.Group();
     this.marker.position.copy(nLocal.clone().multiplyScalar(R * 1.001));
 
-    const gold = 0xffd27d;
+    const gold = 0x5ad8ff; // beacon accent (cyan reads clearly on desert terrain)
 
     // --- Hairline beacon: ultra-thin pulsing "code stream" line -----------
-    const BEACON_H = 5.6;
+    const BEACON_H = 1.1;
     this.pillarMat = new THREE.MeshBasicMaterial({
       color: gold, transparent: true, opacity: 0.3,
       blending: THREE.AdditiveBlending, depthWrite: false,
     });
-    const hairGeo = new THREE.CylinderGeometry(0.012, 0.012, BEACON_H, 6, 1, true);
+    const hairGeo = new THREE.CylinderGeometry(0.006, 0.006, BEACON_H, 6, 1, true);
     hairGeo.translate(0, BEACON_H / 2, 0);
     const hairLine = new THREE.Mesh(hairGeo, this.pillarMat);
     hairLine.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), nLocal);
@@ -691,10 +759,10 @@ export class SceneManager {
 
     // Tiny glyph-like dashes streaming upward along the hairline
     this.beaconDashes = [];
-    const DASHES = 16;
+    const DASHES = 6;
     for (let i = 0; i < DASHES; i++) {
       const dash = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.042, 0.013),
+        new THREE.PlaneGeometry(0.03, 0.009),
         new THREE.MeshBasicMaterial({
           color: i % 4 === 0 ? 0xffeccb : gold,
           transparent: true, opacity: 0,
@@ -706,19 +774,30 @@ export class SceneManager {
       this.beaconDashes.push({ mesh: dash, base: 0.5 + Math.random() * 0.5 });
     }
 
-    const dot = new THREE.Mesh(
-      new THREE.SphereGeometry(0.22, 12, 12),
-      new THREE.MeshBasicMaterial({ color: 0xffe6b0 })
+    // Dark halo under the core keeps the pin readable on bright land
+    const halo = new THREE.Mesh(
+      new THREE.CircleGeometry(0.19, 40),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false })
     );
+    halo.position.copy(nLocal).multiplyScalar(0.015);
+    halo.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), nLocal);
+    this.marker.add(halo);
+
+    const dot = new THREE.Mesh(
+      new THREE.CircleGeometry(0.085, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    dot.position.copy(nLocal).multiplyScalar(0.03);
+    dot.quaternion.copy(halo.quaternion);
     this.marker.add(dot);
 
     this.markerRings = [];
     for (let i = 0; i < 3; i++) {
       const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.46, 0.54, 48),
+        new THREE.RingGeometry(0.2, 0.235, 48),
         new THREE.MeshBasicMaterial({
           color: gold, transparent: true, opacity: 0.7,
-          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+          depthWrite: false, side: THREE.DoubleSide,
         })
       );
       // marker already sits on the surface; rings hug it, not 2R out
@@ -728,9 +807,6 @@ export class SceneManager {
       this.marker.add(ring);
     }
 
-    this.markerLight = new THREE.PointLight(gold, 8, 18, 2);
-    this.markerLight.position.copy(nLocal.clone().multiplyScalar(0.2));
-    this.marker.add(this.markerLight);
 
     this.earthMesh.add(this.marker);
 
@@ -773,7 +849,7 @@ export class SceneManager {
 
       const end = new THREE.Mesh(
         new THREE.SphereGeometry(0.09, 10, 10),
-        new THREE.MeshBasicMaterial({ color: 0xffe6b0, transparent: true, opacity: 0 })
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 })
       );
       end.position.copy(b).multiplyScalar(R * 1.004);
       this.earthMesh.add(end);
@@ -798,24 +874,15 @@ export class SceneManager {
 
     // Close orbit just off the surface at Shiraz (outside radius 9)
     const closePos = [
-      mw.x + n.x * 3.4 + 1.6,
-      Math.max(-4, mw.y + n.y * 3.4 + 1.1),
-      mw.z + n.z * 3.4 + 2.0,
+      mw.x + n.x * 7.5 + 2.4,
+      Math.max(-4, mw.y + n.y * 7.5 + 1.2),
+      mw.z + n.z * 7.5 + 3.0,
     ];
     const far = [7.5, 3, -436];
 
-    // On wide screens, aim left of the beacon so Shiraz sits in the right
-    // third of the frame, clear of the contact text on the left.
-    const look = [mw.x, mw.y, mw.z];
-    if (!this.isMobile && this.width / this.height > 1.1) {
-      const fwd = new THREE.Vector3(mw.x - closePos[0], mw.y - closePos[1], mw.z - closePos[2]);
-      const dist = fwd.length();
-      const right = fwd.normalize().cross(new THREE.Vector3(0, 1, 0)).normalize();
-      const shift = dist * 0.24;
-      look[0] -= right.x * shift;
-      look[1] -= right.y * shift;
-      look[2] -= right.z * shift;
-    }
+    this.finalClosePos = closePos;
+    const look = (this.finalLook = [0, 0, 0]);
+    this._aimFinalLook();
     this.finalKeyframes = [
       { t: 0.86, pos: far, look },
       {
@@ -829,6 +896,35 @@ export class SceneManager {
       },
       { t: 1.0, pos: closePos, look },
     ];
+  }
+
+  // Frame Shiraz where the contact content leaves room: the right third on
+  // wide screens, the lower strip below the stacked tiles on tall ones.
+  // Mutates the shared look target, so it can be re-run on resize.
+  _aimFinalLook() {
+    const mw = this.markerWorld;
+    const c = this.finalClosePos;
+    const look = this.finalLook;
+    look[0] = mw.x;
+    look[1] = mw.y;
+    look[2] = mw.z;
+    const fwd = new THREE.Vector3(mw.x - c[0], mw.y - c[1], mw.z - c[2]);
+    const dist = fwd.length();
+    fwd.normalize();
+    const right = fwd.clone().cross(new THREE.Vector3(0, 1, 0)).normalize();
+    const up = right.clone().cross(fwd).normalize();
+    const aspect = this.width / this.height;
+    let sx = 0;
+    let sy = 0;
+    if (aspect > 1.1) {
+      sx = -0.2;
+      sy = -0.07;
+    } else if (aspect < 0.8) {
+      sy = 0.2;
+    }
+    look[0] += right.x * sx * dist + up.x * sy * dist;
+    look[1] += right.y * sx * dist + up.y * sy * dist;
+    look[2] += right.z * sx * dist + up.z * sy * dist;
   }
 
   /* ---------------------------------------------------------------- */
@@ -888,7 +984,7 @@ export class SceneManager {
     this.corona.scale.setScalar(34 + Math.sin(t * 0.9) * 1.6);
 
     // Earth + clouds + moon
-    this.cloudsMesh.rotation.y += dt * 0.0095;
+    // clouds stay registered with their shadows on the surface
     this.moonPivot.rotation.y += dt * 0.02;
 
     // Arcs draw in during the final approach, then pulse outward
@@ -902,7 +998,7 @@ export class SceneManager {
     // Shiraz beacon pulses — hairline + code-stream dashes
     this.markerRings.forEach((r, i) => {
       const f = ((t * 0.42 + r.offset) % 1 + 1) % 1;
-      r.mesh.scale.setScalar(0.6 + f * 3.2);
+      r.mesh.scale.setScalar(0.8 + f * 3.4);
       r.mesh.material.opacity = (1 - f) * 0.65;
     });
     this.pillarMat.opacity = 0.18 + Math.sin(t * 2.4) * 0.12;
@@ -915,7 +1011,13 @@ export class SceneManager {
         d.mesh.lookAt(this.camera.position);
       }
     }
-    this.markerLight.intensity = 7 + Math.sin(t * 2.2) * 2.5;
+
+    // Bloom: lush in deep space, restrained near Earth so land stays crisp
+    if (this.bloomPass) {
+      const k = THREE.MathUtils.smoothstep(this.progress, 0.6, 0.8);
+      this.bloomPass.strength = 0.8 - 0.55 * k;
+      this.bloomPass.threshold = 0.3 + 0.55 * k;
+    }
 
     // Starfield drift
     this.starfield.rotation.y += dt * 0.002;
@@ -929,6 +1031,8 @@ export class SceneManager {
   getHomeScreenPosition() {
     const v = this._homeScreen || (this._homeScreen = new THREE.Vector3());
     this.marker.getWorldPosition(v);
+    // Only once the camera has actually arrived over Shiraz
+    if (v.distanceTo(this.camera.position) > 24) return null;
     v.project(this.camera);
     if (v.z > 1) return null;
     return {
@@ -966,6 +1070,7 @@ export class SceneManager {
     this.height = window.innerHeight;
     this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();
+    if (this.finalLook) this._aimFinalLook();
     this.renderer.setSize(this.width, this.height);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.maxDpr));
     this.composer.setSize(this.width, this.height);

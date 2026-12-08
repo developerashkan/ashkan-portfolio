@@ -104,16 +104,18 @@
           </div>
         </div>
         <figure class="hero-portrait" data-reveal>
-          <img src="assets/ashkan.png" alt="Portrait of Ashkan Bahmani" width="280" height="280" />
-          <figcaption class="micro">Shiraz · 29.59°N</figcaption>
+          <div class="portrait-ring">
+            <img src="assets/ashkan.png" alt="Portrait of Ashkan Bahmani" width="280" height="280" />
+          </div>
+          <figcaption><span class="status-dot"></span>Available for new work</figcaption>
         </figure>
       </div>
 
       <dl class="wrap stats" data-reveal>
-        <div class="stat"><dt>Years shipping</dt><dd>8+</dd></div>
-        <div class="stat"><dt>Google Play installs</dt><dd>100K+</dd></div>
-        <div class="stat"><dt>pub.dev packages</dt><dd>10</dd></div>
-        <div class="stat"><dt>Asia-Pacific RoboCup</dt><dd>1st</dd></div>
+        <div class="card stat"><dt>Years shipping</dt><dd>8+</dd></div>
+        <div class="card stat"><dt>Google Play installs</dt><dd>100K+</dd></div>
+        <div class="card stat"><dt>pub.dev packages</dt><dd>10</dd></div>
+        <div class="card stat"><dt>Asia-Pacific RoboCup</dt><dd>1st</dd></div>
       </dl>
     </section>
 
@@ -127,69 +129,70 @@
             From BLE wearables trusted by thousands of daily users to a computer-vision robot that won first place internationally.
           </p>
         </header>
-
-        <ol class="log">
-          <li class="log-row panel" data-reveal>
-            <div class="log-when">
-              <span class="log-years">2024 – 2026</span>
-              <span class="micro">Feb 2024 – Jun 2026</span>
-            </div>
-            <div class="log-what">
-              <h3>Mobile Team Lead <span class="at">Vitruvian Shield</span></h3>
+        <ol class="timeline">
+          <li class="tl-item" data-reveal>
+            <span class="tl-node" aria-hidden="true"></span>
+            <article class="card exp-card">
+              <header class="exp-head">
+                <span class="avatar" aria-hidden="true">VS</span>
+                <div class="exp-title">
+                  <h3>Mobile Team Lead</h3>
+                  <p class="exp-company">Vitruvian Shield</p>
+                </div>
+                <span class="pill" title="Feb 2024 – Jun 2026">2024 – 2026</span>
+              </header>
               <p class="meta">Remote &amp; onsite · Switzerland HQ + UAE · Digital health</p>
-              <ul>
-                <li>Led architecture and the full lifecycle for Flutter and native Android (Kotlin, Jetpack Compose); mentored 4–5 engineers and cut production bugs by about 40%.</li>
-                <li>Built production BLE wearable integrations with WorkManager and offline-first storage: real-time health metrics for thousands of daily users with under 1% data loss.</li>
-                <li>Integrated Azure and on-device AI (offline LLMs, MCP), automating 15+ workflows and cutting task time by about 35%.</li>
-                <li>Owned CI/CD with GitHub Actions, Codemagic, Fastlane and Crashlytics.</li>
-              </ul>
-            </div>
+              <ul class="bullets"><li>Led architecture and the full lifecycle for Flutter and native Android; mentored 4–5 engineers and cut production bugs by about 40%.</li><li>Built BLE wearable integrations with WorkManager and offline-first storage: real-time health metrics for thousands of daily users, under 1% data loss.</li><li>Integrated Azure and on-device AI (offline LLMs, MCP), automating 15+ workflows and cutting task time by about 35%.</li><li>Owned CI/CD with GitHub Actions, Codemagic, Fastlane and Crashlytics.</li></ul>
+              <ul class="chips"><li>Flutter</li><li>Kotlin</li><li>Jetpack Compose</li><li>BLE</li><li>Azure</li><li>On-device LLM</li></ul>
+            </article>
           </li>
-
-          <li class="log-row panel" data-reveal>
-            <div class="log-when">
-              <span class="log-years">2021 – 2023</span>
-              <span class="micro">Feb 2021 – Dec 2023</span>
-            </div>
-            <div class="log-what">
-              <h3>Flutter &amp; Native Mobile Developer <span class="at">Orang Pajohan Parseh</span></h3>
+          <li class="tl-item" data-reveal>
+            <span class="tl-node" aria-hidden="true"></span>
+            <article class="card exp-card">
+              <header class="exp-head">
+                <span class="avatar" aria-hidden="true">OP</span>
+                <div class="exp-title">
+                  <h3>Flutter &amp; Native Mobile Developer</h3>
+                  <p class="exp-company">Orang Pajohan Parseh</p>
+                </div>
+                <span class="pill" title="Feb 2021 – Dec 2023">2021 – 2023</span>
+              </header>
               <p class="meta">Hybrid · Vehicle monitoring &amp; logistics</p>
-              <ul>
-                <li>Led 4 production apps across 6 codebases: migrated 2 native apps (Swift and Java) to Flutter, maintained Xamarin.Forms and built a new Flutter app.</li>
-                <li>Built Orang Tracker with SignalR and WebSocket for real-time monitoring and remote control: 100K+ Google Play installs.</li>
-                <li>Tuned native Android performance and real-time sync; reduced jank and improved startup time.</li>
-              </ul>
-            </div>
+              <ul class="bullets"><li>Led 4 production apps across 6 codebases: migrated 2 native apps (Swift and Java) to Flutter, maintained Xamarin.Forms, built a new Flutter app.</li><li>Built Orang Tracker with SignalR and WebSocket for real-time monitoring and remote control: 100K+ Google Play installs.</li><li>Tuned native Android performance and real-time sync; less jank, faster startup.</li></ul>
+              <ul class="chips"><li>Flutter</li><li>SignalR</li><li>WebSocket</li><li>Swift</li><li>Java</li><li>Xamarin</li></ul>
+            </article>
           </li>
-
-          <li class="log-row panel" data-reveal>
-            <div class="log-when">
-              <span class="log-years">2020 – 2021</span>
-              <span class="micro">Jan 2020 – Jan 2021</span>
-            </div>
-            <div class="log-what">
-              <h3>Flutter Developer <span class="at">Lutus</span></h3>
+          <li class="tl-item" data-reveal>
+            <span class="tl-node" aria-hidden="true"></span>
+            <article class="card exp-card">
+              <header class="exp-head">
+                <span class="avatar" aria-hidden="true">LU</span>
+                <div class="exp-title">
+                  <h3>Flutter Developer</h3>
+                  <p class="exp-company">Lutus</p>
+                </div>
+                <span class="pill" title="Jan 2020 – Jan 2021">2020 – 2021</span>
+              </header>
               <p class="meta">On-site · Job platform</p>
-              <ul>
-                <li>Multi-platform Flutter apps on a reusable UI library and design system, cutting new-screen time by about 40%.</li>
-                <li>Refactored legacy state management into modular BLoC and Provider, removing about 35% of structural debt.</li>
-              </ul>
-            </div>
+              <ul class="bullets"><li>Multi-platform Flutter apps on a reusable UI library and design system, cutting new-screen time by about 40%.</li><li>Refactored legacy state management into modular BLoC and Provider, removing about 35% of structural debt.</li></ul>
+              <ul class="chips"><li>Flutter</li><li>BLoC</li><li>Provider</li><li>Design system</li></ul>
+            </article>
           </li>
-
-          <li class="log-row panel" data-reveal>
-            <div class="log-when">
-              <span class="log-years">2017 – 2020</span>
-              <span class="micro">Sep 2017 – Jan 2020</span>
-            </div>
-            <div class="log-what">
-              <h3>Android &amp; iOS Developer <span class="at">Ariana Artificial Intelligence</span></h3>
+          <li class="tl-item" data-reveal>
+            <span class="tl-node" aria-hidden="true"></span>
+            <article class="card exp-card">
+              <header class="exp-head">
+                <span class="avatar" aria-hidden="true">AI</span>
+                <div class="exp-title">
+                  <h3>Android &amp; iOS Developer</h3>
+                  <p class="exp-company">Ariana Artificial Intelligence</p>
+                </div>
+                <span class="pill" title="Sep 2017 – Jan 2020">2017 – 2020</span>
+              </header>
               <p class="meta">On-site · AI products</p>
-              <ul>
-                <li>Native Android (Kotlin, MVVM, Room, Coroutines) and iOS (Swift, UIKit, MVVM) with offline-first architecture.</li>
-                <li>Real-time local-network sync that stayed consistent under intermittent connectivity.</li>
-              </ul>
-            </div>
+              <ul class="bullets"><li>Native Android (Kotlin, MVVM, Room, Coroutines) and iOS (Swift, UIKit, MVVM) with offline-first architecture.</li><li>Real-time local-network sync that stayed consistent under intermittent connectivity.</li></ul>
+              <ul class="chips"><li>Kotlin</li><li>Swift</li><li>UIKit</li><li>Room</li><li>Coroutines</li></ul>
+            </article>
           </li>
         </ol>
       </div>
@@ -215,90 +218,101 @@
           <h2 class="display-xl" data-reveal>Selected work</h2>
           <p class="lead" data-reveal>Production apps, open-source packages and on-device AI systems.</p>
         </header>
-
         <div class="work-grid">
-          <article class="work-card panel work-card--wide" data-reveal>
+          <article class="card work-card work-card--wide" data-reveal>
             <div class="work-media"><img src="assets/projects/vitruvian%20shield.png" alt="Vitruvian Shield health dashboard" loading="lazy" /></div>
             <div class="work-body">
-              <span class="work-idx">01</span>
+              <div class="work-top">
+                <span class="kicker">01 · Production · Digital health</span>
+                
+              </div>
               <h3>Vitruvian Shield</h3>
-              <p class="tags">Flutter · Kotlin · BLE · On-device AI · Azure</p>
               <p>Clinical-grade wearable health platform: real-time metrics, offline LLMs and hands-free control for thousands of daily users.</p>
+              <ul class="chips"><li>Flutter</li><li>Kotlin</li><li>BLE</li><li>On-device AI</li></ul>
             </div>
           </article>
-
-          <article class="work-card panel" data-reveal>
+          <article class="card work-card" data-reveal>
             <div class="work-media"><img src="assets/projects/orang%20tracker.png" alt="Orang Tracker vehicle app" loading="lazy" /></div>
             <div class="work-body">
-              <span class="work-idx">02</span>
+              <div class="work-top">
+                <span class="kicker">02 · Production · 100K+ installs</span>
+                
+              </div>
               <h3>Orang Tracker</h3>
-              <p class="tags">Flutter · SignalR · WebSocket · Native</p>
               <p>Vehicle monitoring and remote control. 100K+ Google Play installs, with end-to-end release ownership.</p>
+              <ul class="chips"><li>Flutter</li><li>SignalR</li><li>Native</li></ul>
             </div>
           </article>
-
-          <article class="work-card panel" data-reveal>
+          <article class="card work-card" data-reveal>
             <div class="work-media"><img src="assets/projects/world%20lens.png" alt="World Lens global intelligence dashboard" loading="lazy" /></div>
             <div class="work-body">
-              <span class="work-idx">03</span>
+              <div class="work-top">
+                <span class="kicker">03 · Open source</span>
+                <a class="icon-btn" href="https://github.com/developerashkan/world_lens" target="_blank" rel="noopener" aria-label="World Lens on Source"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              </div>
               <h3>World Lens</h3>
-              <p class="tags">Flutter · 3D globe · Real-time data</p>
               <p>Global intelligence dashboard with spatial views of world events, country risk and financial markets.</p>
-              <a href="https://github.com/developerashkan/world_lens" target="_blank" rel="noopener" class="text-link">Source ↗</a>
+              <ul class="chips"><li>Flutter</li><li>3D globe</li><li>Real-time</li></ul>
             </div>
           </article>
-
-          <article class="work-card panel" data-reveal>
+          <article class="card work-card" data-reveal>
             <div class="work-media"><img src="assets/projects/rehoboam_neural_ui.png" alt="rehoboam_neural_ui package" loading="lazy" /></div>
             <div class="work-body">
-              <span class="work-idx">04</span>
+              <div class="work-top">
+                <span class="kicker">04 · Package</span>
+                <a class="icon-btn" href="https://pub.dev/packages/rehoboam_neural_ui" target="_blank" rel="noopener" aria-label="rehoboam_neural_ui on pub.dev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              </div>
               <h3>rehoboam_neural_ui</h3>
-              <p class="tags">Flutter · pub.dev · Shaders</p>
               <p>Neural HUD with organic particle fields and a 3D Earth globe with geo mapping.</p>
-              <a href="https://pub.dev/packages/rehoboam_neural_ui" target="_blank" rel="noopener" class="text-link">pub.dev ↗</a>
+              <ul class="chips"><li>Flutter</li><li>Shaders</li><li>pub.dev</li></ul>
             </div>
           </article>
-
-          <article class="work-card panel" data-reveal>
+          <article class="card work-card" data-reveal>
             <div class="work-media"><img src="assets/projects/device_finder.jpg" alt="device_finder radar UI" loading="lazy" /></div>
             <div class="work-body">
-              <span class="work-idx">05</span>
+              <div class="work-top">
+                <span class="kicker">05 · Package</span>
+                <a class="icon-btn" href="https://pub.dev/packages/device_finder" target="_blank" rel="noopener" aria-label="device_finder on pub.dev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              </div>
               <h3>device_finder</h3>
-              <p class="tags">Flutter · pub.dev · BLE · Kalman filter</p>
               <p>Fully offline Bluetooth tracking: Kalman-filtered RSSI, trilateration and a smooth radar UI.</p>
-              <a href="https://pub.dev/packages/device_finder" target="_blank" rel="noopener" class="text-link">pub.dev ↗</a>
+              <ul class="chips"><li>Flutter</li><li>BLE</li><li>Kalman filter</li></ul>
             </div>
           </article>
-
-          <article class="work-card panel" data-reveal>
+          <article class="card work-card" data-reveal>
             <div class="work-media"><img src="assets/projects/ollama.png" alt="Ollama chat app" loading="lazy" /></div>
             <div class="work-body">
-              <span class="work-idx">06</span>
+              <div class="work-top">
+                <span class="kicker">06 · Open source</span>
+                <a class="icon-btn" href="https://github.com/developerashkan/ollama_flutter" target="_blank" rel="noopener" aria-label="Ollama Chat on Source"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              </div>
               <h3>Ollama Chat</h3>
-              <p class="tags">Flutter · Local LLM</p>
               <p>Chat client for local Ollama models with fully offline inference and streaming replies.</p>
-              <a href="https://github.com/developerashkan/ollama_flutter" target="_blank" rel="noopener" class="text-link">Source ↗</a>
+              <ul class="chips"><li>Flutter</li><li>Local LLM</li></ul>
             </div>
           </article>
-
-          <article class="work-card panel" data-reveal>
+          <article class="card work-card" data-reveal>
             <div class="work-media"><img src="assets/projects/lutus.png" alt="Lutus job platform" loading="lazy" /></div>
             <div class="work-body">
-              <span class="work-idx">07</span>
+              <div class="work-top">
+                <span class="kicker">07 · Production</span>
+                
+              </div>
               <h3>Lutus</h3>
-              <p class="tags">Flutter · BLoC · Design system</p>
               <p>Multi-platform job platform on a reusable component library that cut screen build time by about 40%.</p>
+              <ul class="chips"><li>Flutter</li><li>BLoC</li><li>Design system</li></ul>
             </div>
           </article>
-
-          <article class="work-card panel" data-reveal>
+          <article class="card work-card" data-reveal>
             <div class="work-media"><img src="assets/projects/esp32%20weather%20situation.png" alt="ESP32 weather station" loading="lazy" /></div>
             <div class="work-body">
-              <span class="work-idx">08</span>
+              <div class="work-top">
+                <span class="kicker">08 · Open source</span>
+                <a class="icon-btn" href="https://github.com/developerashkan/esp32-weather-station" target="_blank" rel="noopener" aria-label="ESP32 Weather Station on Source"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              </div>
               <h3>ESP32 Weather Station</h3>
-              <p class="tags">MicroPython · DHT11 · Hardware</p>
               <p>From-scratch HD44780 LCD driver, built-in web server and a CSV/JSON API.</p>
-              <a href="https://github.com/developerashkan/esp32-weather-station" target="_blank" rel="noopener" class="text-link">Source ↗</a>
+              <ul class="chips"><li>MicroPython</li><li>ESP32</li><li>Hardware</li></ul>
             </div>
           </article>
         </div>
@@ -313,70 +327,114 @@
           <h2 class="display-xl" data-reveal>Open-source index</h2>
           <p class="lead" data-reveal>Published packages and research code, all MIT-licensed and free to use.</p>
         </header>
-
-        <div class="index panel" data-reveal>
-          <div class="index-row index-head" aria-hidden="true">
-            <span>Name</span><span>What it does</span><span>Where</span>
-          </div>
-          <a class="index-row" href="https://github.com/developerashkan/prophecy" target="_blank" rel="noopener">
-            <span class="index-name">prophecy</span>
-            <span class="index-desc">Speculative voice agent: starts thinking before you finish talking, goes quiet within ~75 ms when interrupted, speaks Persian.</span>
-            <span class="index-where">GitHub ↗</span>
+        <div class="oss-grid">
+          <a class="card oss-card" href="https://github.com/developerashkan/prophecy" target="_blank" rel="noopener" data-reveal>
+            <div class="oss-top">
+              <span class="lang lang--python">Python</span>
+              <span class="icon-btn icon-btn--sm" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </div>
+            <h3>prophecy</h3>
+            <p>Speculative voice agent: starts thinking before you finish talking, goes quiet within ~75 ms when interrupted, speaks Persian.</p>
+            <span class="oss-where">GitHub</span>
           </a>
-          <a class="index-row" href="https://github.com/developerashkan/Puffkin" target="_blank" rel="noopener">
-            <span class="index-name">Puffkin</span>
-            <span class="index-desc">Offline, hand-tracked 3D toy: point at a real object on camera and blow life into it.</span>
-            <span class="index-where">GitHub ↗</span>
+          <a class="card oss-card" href="https://github.com/developerashkan/Puffkin" target="_blank" rel="noopener" data-reveal>
+            <div class="oss-top">
+              <span class="lang lang--typescript">TypeScript</span>
+              <span class="icon-btn icon-btn--sm" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </div>
+            <h3>Puffkin</h3>
+            <p>Offline, hand-tracked 3D toy: point at a real object on camera and blow life into it.</p>
+            <span class="oss-where">GitHub</span>
           </a>
-          <a class="index-row" href="https://pub.dev/packages/generative_shader_ui" target="_blank" rel="noopener">
-            <span class="index-name">generative_shader_ui</span>
-            <span class="index-desc">GPU shader widgets: self-building skeleton loaders, liquid glass, orbs, particles, neon buttons.</span>
-            <span class="index-where">pub.dev ↗</span>
+          <a class="card oss-card" href="https://pub.dev/packages/generative_shader_ui" target="_blank" rel="noopener" data-reveal>
+            <div class="oss-top">
+              <span class="lang lang--dart">Dart</span>
+              <span class="icon-btn icon-btn--sm" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </div>
+            <h3>generative_shader_ui</h3>
+            <p>GPU shader widgets: self-building skeleton loaders, liquid glass, orbs, particles, neon buttons.</p>
+            <span class="oss-where">pub.dev</span>
           </a>
-          <a class="index-row" href="https://pub.dev/packages/device_finder" target="_blank" rel="noopener">
-            <span class="index-name">device_finder</span>
-            <span class="index-desc">Offline Bluetooth tracking with Kalman-filtered RSSI, trilateration and a radar UI.</span>
-            <span class="index-where">pub.dev ↗</span>
+          <a class="card oss-card" href="https://pub.dev/packages/device_finder" target="_blank" rel="noopener" data-reveal>
+            <div class="oss-top">
+              <span class="lang lang--dart">Dart</span>
+              <span class="icon-btn icon-btn--sm" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </div>
+            <h3>device_finder</h3>
+            <p>Offline Bluetooth tracking with Kalman-filtered RSSI, trilateration and a radar UI.</p>
+            <span class="oss-where">pub.dev</span>
           </a>
-          <a class="index-row" href="https://pub.dev/packages/rehoboam_neural_ui" target="_blank" rel="noopener">
-            <span class="index-name">rehoboam_neural_ui</span>
-            <span class="index-desc">Neural HUD with organic particle fields and a 3D Earth globe.</span>
-            <span class="index-where">pub.dev ↗</span>
+          <a class="card oss-card" href="https://pub.dev/packages/rehoboam_neural_ui" target="_blank" rel="noopener" data-reveal>
+            <div class="oss-top">
+              <span class="lang lang--dart">Dart</span>
+              <span class="icon-btn icon-btn--sm" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </div>
+            <h3>rehoboam_neural_ui</h3>
+            <p>Neural HUD with organic particle fields and a 3D Earth globe.</p>
+            <span class="oss-where">pub.dev</span>
           </a>
-          <a class="index-row" href="https://pub.dev/packages/ollama_easy" target="_blank" rel="noopener">
-            <span class="index-name">ollama_easy</span>
-            <span class="index-desc">One-line ask(), streaming, typed chat, askJson() and embeddings for local Ollama models.</span>
-            <span class="index-where">pub.dev ↗</span>
+          <a class="card oss-card" href="https://pub.dev/packages/ollama_easy" target="_blank" rel="noopener" data-reveal>
+            <div class="oss-top">
+              <span class="lang lang--dart">Dart</span>
+              <span class="icon-btn icon-btn--sm" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </div>
+            <h3>ollama_easy</h3>
+            <p>One-line ask(), streaming, typed chat, askJson() and embeddings for local Ollama models.</p>
+            <span class="oss-where">pub.dev</span>
           </a>
-          <a class="index-row" href="https://pub.dev/packages/smart_refresh_token" target="_blank" rel="noopener">
-            <span class="index-name">smart_refresh_token</span>
-            <span class="index-desc">Race-free Dio token refresh: single-flight, request replay, proactive JWT refresh.</span>
-            <span class="index-where">pub.dev ↗</span>
+          <a class="card oss-card" href="https://pub.dev/packages/smart_refresh_token" target="_blank" rel="noopener" data-reveal>
+            <div class="oss-top">
+              <span class="lang lang--dart">Dart</span>
+              <span class="icon-btn icon-btn--sm" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </div>
+            <h3>smart_refresh_token</h3>
+            <p>Race-free Dio token refresh: single-flight, request replay, proactive JWT refresh.</p>
+            <span class="oss-where">pub.dev</span>
           </a>
-          <a class="index-row" href="https://pub.dev/packages/performance_list_view" target="_blank" rel="noopener">
-            <span class="index-name">performance_list_view</span>
-            <span class="index-desc">Fast lists, grids and masonry with pagination that never gets stuck.</span>
-            <span class="index-where">pub.dev ↗</span>
+          <a class="card oss-card" href="https://pub.dev/packages/performance_list_view" target="_blank" rel="noopener" data-reveal>
+            <div class="oss-top">
+              <span class="lang lang--dart">Dart</span>
+              <span class="icon-btn icon-btn--sm" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </div>
+            <h3>performance_list_view</h3>
+            <p>Fast lists, grids and masonry with pagination that never gets stuck.</p>
+            <span class="oss-where">pub.dev</span>
           </a>
-          <a class="index-row" href="https://pub.dev/packages/azure_speech_recognition_services" target="_blank" rel="noopener">
-            <span class="index-name">azure_speech_recognition_services</span>
-            <span class="index-desc">Azure speech-to-text with streaming results, language detection and diarization.</span>
-            <span class="index-where">pub.dev ↗</span>
+          <a class="card oss-card" href="https://pub.dev/packages/azure_speech_recognition_services" target="_blank" rel="noopener" data-reveal>
+            <div class="oss-top">
+              <span class="lang lang--dart">Dart</span>
+              <span class="icon-btn icon-btn--sm" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </div>
+            <h3>azure_speech_recognition_services</h3>
+            <p>Azure speech-to-text with streaming results, language detection and diarization.</p>
+            <span class="oss-where">pub.dev</span>
           </a>
-          <a class="index-row" href="https://pub.dev/packages/car_license_plate" target="_blank" rel="noopener">
-            <span class="index-name">car_license_plate</span>
-            <span class="index-desc">Iranian vehicle license plates as precise, region-aware vector widgets.</span>
-            <span class="index-where">pub.dev ↗</span>
+          <a class="card oss-card" href="https://pub.dev/packages/car_license_plate" target="_blank" rel="noopener" data-reveal>
+            <div class="oss-top">
+              <span class="lang lang--dart">Dart</span>
+              <span class="icon-btn icon-btn--sm" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </div>
+            <h3>car_license_plate</h3>
+            <p>Iranian vehicle license plates as precise, region-aware vector widgets.</p>
+            <span class="oss-where">pub.dev</span>
           </a>
-          <a class="index-row" href="https://pub.dev/packages/app_bar_search" target="_blank" rel="noopener">
-            <span class="index-name">app_bar_search</span>
-            <span class="index-desc">Drop-in AppBar with integrated search and smooth animations.</span>
-            <span class="index-where">pub.dev ↗</span>
+          <a class="card oss-card" href="https://pub.dev/packages/app_bar_search" target="_blank" rel="noopener" data-reveal>
+            <div class="oss-top">
+              <span class="lang lang--dart">Dart</span>
+              <span class="icon-btn icon-btn--sm" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </div>
+            <h3>app_bar_search</h3>
+            <p>Drop-in AppBar with integrated search and smooth animations.</p>
+            <span class="oss-where">pub.dev</span>
           </a>
-          <a class="index-row" href="https://pub.dev/packages/smart_progress_circle" target="_blank" rel="noopener">
-            <span class="index-name">smart_progress_circle</span>
-            <span class="index-desc">Customisable, gesture-driven circular progress.</span>
-            <span class="index-where">pub.dev ↗</span>
+          <a class="card oss-card" href="https://pub.dev/packages/smart_progress_circle" target="_blank" rel="noopener" data-reveal>
+            <div class="oss-top">
+              <span class="lang lang--dart">Dart</span>
+              <span class="icon-btn icon-btn--sm" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </div>
+            <h3>smart_progress_circle</h3>
+            <p>Customisable, gesture-driven circular progress.</p>
+            <span class="oss-where">pub.dev</span>
           </a>
         </div>
       </div>
@@ -389,14 +447,38 @@
           <span class="section-num" data-reveal>04 / Skills</span>
           <h2 class="display-xl" data-reveal>Toolkit</h2>
         </header>
-        <dl class="skills panel" data-reveal>
-          <div class="skill-row"><dt>Native Android</dt><dd>Kotlin · Java · Jetpack Compose · MVVM · Clean Architecture · Room · WorkManager · Coroutines · Multi-module · BLE · NFC · Accessibility</dd></div>
-          <div class="skill-row"><dt>Native iOS</dt><dd>Swift · SwiftUI · UIKit · MVVM · Clean Architecture · Accessibility · App Store release management</dd></div>
-          <div class="skill-row"><dt>Flutter</dt><dd>Flutter · Dart · BLoC · Riverpod · Provider · Platform channels · FFI · Fragment shaders · Web &amp; desktop · Xamarin.Forms</dd></div>
-          <div class="skill-row"><dt>On-device AI</dt><dd>TensorFlow Lite · Local LLMs (Ollama) · Model Context Protocol · Speech &amp; vision pipelines · NLP · EfficientNet</dd></div>
-          <div class="skill-row"><dt>Architecture</dt><dd>SOLID · DI · TDD · Rust · C/C++ (FFI) · GraphQL · REST · Unit, widget &amp; E2E testing</dd></div>
-          <div class="skill-row"><dt>Backend &amp; DevOps</dt><dd>FastAPI · Django · PostgreSQL · GitHub Actions · Codemagic · Fastlane · Firebase · Azure · MQTT · WebSocket · Hive · Isar</dd></div>
-        </dl>
+        <div class="skills-grid">
+          <div class="card skill-card" data-reveal>
+            <span class="kicker">01</span>
+            <h3>Native Android</h3>
+            <ul class="chips"><li>Kotlin</li><li>Java</li><li>Jetpack Compose</li><li>MVVM</li><li>Clean Architecture</li><li>Room</li><li>WorkManager</li><li>Coroutines</li><li>Multi-module</li><li>BLE</li><li>NFC</li><li>Accessibility</li></ul>
+          </div>
+          <div class="card skill-card" data-reveal>
+            <span class="kicker">02</span>
+            <h3>Native iOS</h3>
+            <ul class="chips"><li>Swift</li><li>SwiftUI</li><li>UIKit</li><li>MVVM</li><li>Clean Architecture</li><li>Accessibility</li><li>App Store releases</li></ul>
+          </div>
+          <div class="card skill-card" data-reveal>
+            <span class="kicker">03</span>
+            <h3>Flutter</h3>
+            <ul class="chips"><li>Dart</li><li>BLoC</li><li>Riverpod</li><li>Provider</li><li>Platform channels</li><li>FFI</li><li>Fragment shaders</li><li>Web &amp; desktop</li><li>Xamarin.Forms</li></ul>
+          </div>
+          <div class="card skill-card" data-reveal>
+            <span class="kicker">04</span>
+            <h3>On-device AI</h3>
+            <ul class="chips"><li>TensorFlow Lite</li><li>Local LLMs (Ollama)</li><li>Model Context Protocol</li><li>Speech pipelines</li><li>Vision pipelines</li><li>NLP</li></ul>
+          </div>
+          <div class="card skill-card" data-reveal>
+            <span class="kicker">05</span>
+            <h3>Architecture</h3>
+            <ul class="chips"><li>SOLID</li><li>DI</li><li>TDD</li><li>Rust</li><li>C/C++ FFI</li><li>GraphQL</li><li>REST</li><li>Unit</li><li>widget &amp; E2E tests</li></ul>
+          </div>
+          <div class="card skill-card" data-reveal>
+            <span class="kicker">06</span>
+            <h3>Backend &amp; DevOps</h3>
+            <ul class="chips"><li>FastAPI</li><li>Django</li><li>PostgreSQL</li><li>GitHub Actions</li><li>Codemagic</li><li>Fastlane</li><li>Firebase</li><li>Azure</li><li>MQTT</li><li>WebSocket</li></ul>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -418,11 +500,11 @@
           <a href="https://github.com/developerashkan" target="_blank" rel="noopener" class="text-link">GitHub ↗</a>
         </div>
 
-        <dl class="base panel" data-reveal>
-          <div><dt>Based in</dt><dd>Shiraz, Iran</dd></div>
-          <div><dt>Coordinates</dt><dd>29.5918° N · 52.5837° E</dd></div>
-          <div><dt>Local time</dt><dd id="local-time">--:--</dd></div>
-          <div><dt>Availability</dt><dd>Worldwide</dd></div>
+        <dl class="base" data-reveal>
+          <div class="card"><dt>Based in</dt><dd>Shiraz, Iran</dd></div>
+          <div class="card"><dt>Coordinates</dt><dd>29.59° N · 52.58° E</dd></div>
+          <div class="card"><dt>Local time</dt><dd id="local-time">--:--</dd></div>
+          <div class="card"><dt>Availability</dt><dd>Worldwide</dd></div>
         </dl>
       </div>
     </section>

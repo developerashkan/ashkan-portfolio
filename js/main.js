@@ -146,17 +146,18 @@ function updateDistance(p) {
 const homeLabel = $("home-label");
 
 function updateHomeLabel(p) {
-  const show = p > 0.9;
-  homeLabel.classList.toggle("on", show);
-  if (!show) return;
-  const s = sceneManager.getHomeScreenPosition();
+  const s = p > 0.9 ? sceneManager.getHomeScreenPosition() : null;
+  homeLabel.classList.toggle("on", !!s);
   if (!s) return;
   // Sit to the right of the beacon, or flip left when it would leave the screen
   const w = homeLabel.offsetWidth;
   const flip = s.x + 28 + w > window.innerWidth - 16;
   homeLabel.classList.toggle("flip", flip);
-  const x = flip ? s.x - 28 - w : s.x + 28;
-  homeLabel.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(s.y - 72)}px, 0)`;
+  const want = flip ? s.x - 28 - w : s.x + 28;
+  const x = Math.max(16, Math.min(window.innerWidth - w - 16, want));
+  // No room on either side (phones): lift the label clear above the rings
+  const y = x === want ? s.y - 72 : s.y - homeLabel.offsetHeight - 40;
+  homeLabel.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
 }
 
 // --------------------------------------------------------------------------
@@ -243,9 +244,21 @@ function revealHero() {
 }
 
 // Stagger siblings inside grids and lists
-document.querySelectorAll(".work-grid, .log").forEach((group) => {
-  [...group.children].forEach((el, i) => (el.style.transitionDelay = `${(i % 2) * 90}ms`));
+document.querySelectorAll(".work-grid, .oss-grid, .skills-grid, .timeline").forEach((group) => {
+  const cols = group.classList.contains("timeline") ? 1 : group.classList.contains("work-grid") ? 2 : 3;
+  [...group.children].forEach((el, i) => (el.style.transitionDelay = `${(i % cols) * 90}ms`));
 });
+
+// Card spotlight follows the pointer (fine pointers only)
+if (window.matchMedia("(pointer: fine)").matches) {
+  document.addEventListener("pointermove", (e) => {
+    const card = e.target.closest?.(".card");
+    if (!card) return;
+    const r = card.getBoundingClientRect();
+    card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+    card.style.setProperty("--my", `${e.clientY - r.top}px`);
+  }, { passive: true });
+}
 
 // --------------------------------------------------------------------------
 // Local time in Shiraz
