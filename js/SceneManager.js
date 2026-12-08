@@ -3,11 +3,12 @@
  * Continuous cinematic journey along a -Z corridor, driven by
  * normalized scroll progress (0 → 1):
  *
- *   Galaxy (hero) → Code-rain tunnel → Solar system → Earth → Yerevan beacon
+ *   Galaxy (hero) → Code-rain tunnel → Solar system → Earth → Shiraz beacon
  *
  * Real NASA-derived Earth textures (day / normal / specular / clouds /
  * night lights), UnrealBloom postprocessing, fresnel atmosphere shader,
- * GPU-animated Matrix code rain, mouse parallax.
+ * GPU-animated code rain, great-circle arcs from Shiraz to past work
+ * locations, mouse parallax.
  */
 
 import * as THREE from "three";
@@ -23,6 +24,23 @@ const GALAXY_Z = -60;
 const RAIN_Z = -155;
 const SOLAR_Z = -280;
 const EARTH_Z = -430;
+
+// Home base and the places the work has reached (lat, lon in degrees)
+export const HOME = { name: "Shiraz", lat: 29.5918, lon: 52.5837 };
+const ROUTES = [
+  { name: "Zurich", lat: 47.3769, lon: 8.5417 },
+  { name: "Dubai", lat: 25.2048, lon: 55.2708 },
+];
+
+function latLonToLocal(lat, lon, r) {
+  const phi = (90 - lat) * DEG;
+  const theta = (lon + 180) * DEG;
+  return new THREE.Vector3(
+    -(r * Math.sin(phi) * Math.cos(theta)),
+    r * Math.cos(phi),
+    r * Math.sin(phi) * Math.sin(theta)
+  );
+}
 
 /* ------------------------------------------------------------------ */
 /* Canvas texture helpers                                              */
@@ -125,7 +143,7 @@ void main() {
   vec2 uv = vGlyph + gl_PointCoord * 0.125;
   vec4 s = texture2D(uAtlas, uv);
   if (s.a < 0.08) discard;
-  vec3 col = mix(vec3(0.16, 0.95, 0.55), vec3(0.78, 1.0, 0.86), vBright);
+  vec3 col = mix(vec3(0.42, 0.62, 1.0), vec3(0.92, 0.96, 1.0), vBright);
   gl_FragColor = vec4(col * (0.35 + vBright), s.a * vBright);
 }`;
 
@@ -165,10 +183,30 @@ void main() {
   gl_FragColor = vec4(c * night * 1.45, 1.0);
 }`;
 
+const ARC_VERT = /* glsl */ `
+varying float vU;
+void main() {
+  vU = uv.x;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+
+const ARC_FRAG = /* glsl */ `
+uniform float uTime;
+uniform float uReveal;
+uniform vec3 uColor;
+varying float vU;
+void main() {
+  if (vU > uReveal) discard;
+  float pulse = fract(vU * 3.0 - uTime * 0.35);
+  float head = smoothstep(0.86, 1.0, pulse);
+  float a = 0.22 + head * 0.9;
+  gl_FragColor = vec4(uColor * (0.6 + head * 1.6), a);
+}`;
+
 /* ------------------------------------------------------------------ */
 
 export class SceneManager {
-  constructor(canvas) {
+  constructor(canvas, { onLoadProgress, onLoaded } = {}) {
     this.canvas = canvas;
     this.width = window.innerWidth;
     this.height = window.innerHeight;
@@ -193,11 +231,16 @@ export class SceneManager {
       powerPreference: "high-performance",
     });
     this.renderer.setSize(this.width, this.height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.75 : 2));
+    this.maxDpr = isMobile ? 1.75 : 2;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.maxDpr));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
 
-    this.loader = new THREE.TextureLoader();
+    this.loadingManager = new THREE.LoadingManager(
+      () => onLoaded?.(),
+      (_url, loaded, total) => onLoadProgress?.(loaded / total)
+    );
+    this.loader = new THREE.TextureLoader(this.loadingManager);
     this.maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
 
     this.clock = new THREE.Clock();
@@ -618,19 +661,11 @@ export class SceneManager {
     this.moonPivot.add(moon);
     g.add(this.moonPivot);
 
-    // --- Yerevan beacon -------------------------------------------------
-    const lat = 40.1792;
-    const lon = 44.4991;
-    const phi = (90 - lat) * DEG;
-    const theta = (lon + 180) * DEG;
-    const mLocal = new THREE.Vector3(
-      -(R * Math.sin(phi) * Math.cos(theta)),
-      R * Math.cos(phi),
-      R * Math.sin(phi) * Math.sin(theta)
-    );
+    // --- Shiraz beacon --------------------------------------------------
+    const mLocal = latLonToLocal(HOME.lat, HOME.lon, R);
     const nLocal = mLocal.clone().normalize();
 
-    // Rotate the planet so Yerevan faces the final camera approach
+    // Rotate the planet so Shiraz faces the final camera approach
     const dirToCam = new THREE.Vector3(7, 2.5, 13).normalize();
     const desiredYaw = Math.atan2(dirToCam.x, dirToCam.z);
     const currentYaw = Math.atan2(mLocal.x, mLocal.z);
@@ -686,17 +721,64 @@ export class SceneManager {
           blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
         })
       );
-      ring.position.copy(nLocal.clone().multiplyScalar(R * 1.004));
+      // marker already sits on the surface; rings hug it, not 2R out
+      ring.position.copy(nLocal.clone().multiplyScalar(0.04));
       ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), nLocal);
       this.markerRings.push({ mesh: ring, offset: i * 1.1 });
       this.marker.add(ring);
     }
 
     this.markerLight = new THREE.PointLight(gold, 8, 18, 2);
-    this.markerLight.position.copy(nLocal.clone().multiplyScalar(R * 1.02));
+    this.markerLight.position.copy(nLocal.clone().multiplyScalar(0.2));
     this.marker.add(this.markerLight);
 
     this.earthMesh.add(this.marker);
+
+    // --- Great-circle arcs: Shiraz → places the work has reached ----------
+    this.arcMats = [];
+    this.arcEnds = [];
+    for (const dest of ROUTES) {
+      const a = nLocal.clone();
+      const b = latLonToLocal(dest.lat, dest.lon, 1).normalize();
+      const angle = a.angleTo(b);
+      const pts = [];
+      const SEG = 64;
+      for (let i = 0; i <= SEG; i++) {
+        const t = i / SEG;
+        const p = new THREE.Vector3()
+          .copy(a).multiplyScalar(Math.sin((1 - t) * angle))
+          .addScaledVector(b, Math.sin(t * angle))
+          .divideScalar(Math.sin(angle));
+        const lift = 1.004 + Math.sin(Math.PI * t) * (0.012 + angle * 0.05);
+        pts.push(p.multiplyScalar(R * lift));
+      }
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uReveal: { value: 0 },
+          uColor: { value: new THREE.Color(gold) },
+        },
+        vertexShader: ARC_VERT,
+        fragmentShader: ARC_FRAG,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, 0.011, 6, false),
+        mat
+      );
+      this.earthMesh.add(tube);
+      this.arcMats.push(mat);
+
+      const end = new THREE.Mesh(
+        new THREE.SphereGeometry(0.09, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0xffe6b0, transparent: true, opacity: 0 })
+      );
+      end.position.copy(b).multiplyScalar(R * 1.004);
+      this.earthMesh.add(end);
+      this.arcEnds.push(end);
+    }
 
     // World-space marker position for the final camera keyframes
     g.updateMatrixWorld(true);
@@ -713,15 +795,27 @@ export class SceneManager {
   _buildFinalKeyframes() {
     const mw = this.markerWorld;
     const n = this.markerNormalWorld;
-    const look = [mw.x, mw.y, mw.z];
 
-    // Close orbit just off the surface at Yerevan (outside radius 9)
+    // Close orbit just off the surface at Shiraz (outside radius 9)
     const closePos = [
       mw.x + n.x * 3.4 + 1.6,
       Math.max(-4, mw.y + n.y * 3.4 + 1.1),
       mw.z + n.z * 3.4 + 2.0,
     ];
     const far = [7.5, 3, -436];
+
+    // On wide screens, aim left of the beacon so Shiraz sits in the right
+    // third of the frame, clear of the contact text on the left.
+    const look = [mw.x, mw.y, mw.z];
+    if (!this.isMobile && this.width / this.height > 1.1) {
+      const fwd = new THREE.Vector3(mw.x - closePos[0], mw.y - closePos[1], mw.z - closePos[2]);
+      const dist = fwd.length();
+      const right = fwd.normalize().cross(new THREE.Vector3(0, 1, 0)).normalize();
+      const shift = dist * 0.24;
+      look[0] -= right.x * shift;
+      look[1] -= right.y * shift;
+      look[2] -= right.z * shift;
+    }
     this.finalKeyframes = [
       { t: 0.86, pos: far, look },
       {
@@ -794,11 +888,18 @@ export class SceneManager {
     this.corona.scale.setScalar(34 + Math.sin(t * 0.9) * 1.6);
 
     // Earth + clouds + moon
-    this.earthMesh.rotation.y += dt * 0.006;
     this.cloudsMesh.rotation.y += dt * 0.0095;
     this.moonPivot.rotation.y += dt * 0.02;
 
-    // Yerevan beacon pulses — hairline + code-stream dashes
+    // Arcs draw in during the final approach, then pulse outward
+    const reveal = THREE.MathUtils.smoothstep(this.progress, 0.8, 0.97);
+    for (const m of this.arcMats) {
+      m.uniforms.uTime.value = t;
+      m.uniforms.uReveal.value = reveal;
+    }
+    for (const e of this.arcEnds) e.material.opacity = reveal > 0.98 ? 1 : 0;
+
+    // Shiraz beacon pulses — hairline + code-stream dashes
     this.markerRings.forEach((r, i) => {
       const f = ((t * 0.42 + r.offset) % 1 + 1) % 1;
       r.mesh.scale.setScalar(0.6 + f * 3.2);
@@ -822,6 +923,18 @@ export class SceneManager {
 
   render() {
     this.composer.render();
+  }
+
+  /** Screen position (px) of the Shiraz beacon, or null when behind the camera. */
+  getHomeScreenPosition() {
+    const v = this._homeScreen || (this._homeScreen = new THREE.Vector3());
+    this.marker.getWorldPosition(v);
+    v.project(this.camera);
+    if (v.z > 1) return null;
+    return {
+      x: (v.x * 0.5 + 0.5) * this.width,
+      y: (-v.y * 0.5 + 0.5) * this.height,
+    };
   }
 
   _setupPostProcessing() {
@@ -854,7 +967,7 @@ export class SceneManager {
     this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(this.width, this.height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.maxDpr));
     this.composer.setSize(this.width, this.height);
   }
 
